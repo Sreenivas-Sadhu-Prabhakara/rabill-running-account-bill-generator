@@ -822,7 +822,7 @@ func TestPhilippineContractUsesPhilippineFiguresAndWords(t *testing.T) {
 	terms.AdvancePaid = 0
 
 	if terms.RetentionPct != PctFromPercent(10) {
-		t.Errorf("retention = %s%%, want the 10%% of the Revised IRR", terms.RetentionPct)
+		t.Errorf("retention = %s%%, want the 10%% of the government rule", terms.RetentionPct)
 	}
 	if terms.IncomeTaxTDSPct != PctFromPercent(2) {
 		t.Errorf("expanded withholding tax = %s%%, want 2%%", terms.IncomeTaxTDSPct)
@@ -854,7 +854,7 @@ func TestPhilippineContractUsesPhilippineFiguresAndWords(t *testing.T) {
 	if !strings.HasPrefix(bill.NetInWords, "Pesos eight hundred fifty thousand") {
 		t.Errorf("the net in words reads %q", bill.NetInWords)
 	}
-	if !strings.Contains(bill.Regulation, "RA 9184") {
+	if !strings.Contains(bill.Regulation, "RA 12009") {
 		t.Errorf("the regulation footnote reads %q", bill.Regulation)
 	}
 }

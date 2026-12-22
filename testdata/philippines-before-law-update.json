@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "project": {
+    "work": "Drain, Ward 4",
+    "client": "Town office",
+    "contractor": "Test builder",
+    "agreementNo": "",
+    "workOrderNo": "",
+    "site": "",
+    "startedOn": null,
+    "dueOn": null
+  },
+  "terms": {
+    "market": "PH",
+    "contractValue": 0.00,
+    "retentionPct": 10,
+    "retentionCapPct": 10,
+    "defectLiabilityMonths": 12,
+    "advancePaid": 0.00,
+    "recoveryMethod": "percent-of-value",
+    "advanceRecoveryPct": 15,
+    "advanceRecoveryStartPct": 10,
+    "advanceRecoveryEndPct": 90,
+    "supplyTaxPct": 12,
+    "incomeTaxTdsPct": 2,
+    "incomeTaxTdsOn": "value-of-work",
+    "supplyTaxTdsPct": 5,
+    "supplyTaxTdsApplies": false,
+    "variationLimitPct": 10,
+    "paymentDays": 30
+  },
+  "boq": [
+    {
+      "code": "1",
+      "part": "",
+      "description": "Work",
+      "unit": "nos",
+      "contractQty": 1000,
+      "rate": 1000.00,
+      "extra": false
+    }
+  ],
+  "measurements": [
+    {
+      "id": "ce684c0921eb2c3a",
+      "itemCode": "1",
+      "billNo": 1,
+      "date": "2025-09-15",
+      "where": "x",
+      "page": "",
+      "nos": 400,
+      "length": 0,
+      "breadth": 0,
+      "depth": 0,
+      "deduct": false,
+      "note": ""
+    },
+    {
+      "id": "dd541ff3178dcc2a",
+      "itemCode": "1",
+      "billNo": 2,
+      "date": "2026-05-10",
+      "where": "x",
+      "page": "",
+      "nos": 400,
+      "length": 0,
+      "breadth": 0,
+      "depth": 0,
+      "deduct": false,
+      "note": ""
+    }
+  ],
+  "bills": [
+    {
+      "no": 1,
+      "date": "2025-09-15",
+      "periodFrom": null,
+      "periodTo": null,
+      "final": false,
+      "note": "",
+      "items": [
+        {
+          "code": "1",
+          "part": "",
+          "description": "Work",
+          "unit": "nos",
+          "rate": 1000.00,
+          "contractQty": 1000,
+          "extra": false,
+          "previousQty": 0,
+          "presentQty": 400,
+          "upToDateQty": 400,
+          "previousAmount": 0.00,
+          "presentAmount": 400000.00,
+          "upToDateAmount": 400000.00,
+          "carried": false,
+          "excessQty": 0,
+          "excessPct": 0,
+          "needsApproval": false
+        }
+      ],
+      "parts": [
+        {
+          "part": "",
+          "upToDate": 400000.00,
+          "previous": 0.00,
+          "thisBill": 400000.00,
+          "contractAmount": 1000000.00
+        }
+      ],
+      "cumulative": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 40000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 400000.00
+      },
+      "previous": {
+        "valueOfWork": 0.00,
+        "supplyTax": 0.00,
+        "retentionWithheld": 0.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 0.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 0.00
+      },
+      "thisBill": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 40000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 400000.00
+      },
+      "contractValue": 1000000.00,
+      "progressPct": 40,
+      "retentionHeld": 40000.00,
+      "retentionCap": 100000.00,
+      "advanceOutstanding": 0.00,
+      "paymentDueBy": "2025-10-15",
+      "retentionReleaseDue": null,
+      "terms": {
+        "market": "PH",
+        "contractValue": 0.00,
+        "retentionPct": 10,
+        "retentionCapPct": 10,
+        "defectLiabilityMonths": 12,
+        "advancePaid": 0.00,
+        "recoveryMethod": "percent-of-value",
+        "advanceRecoveryPct": 15,
+        "advanceRecoveryStartPct": 10,
+        "advanceRecoveryEndPct": 90,
+        "supplyTaxPct": 12,
+        "incomeTaxTdsPct": 2,
+        "incomeTaxTdsOn": "value-of-work",
+        "supplyTaxTdsPct": 5,
+        "supplyTaxTdsApplies": false,
+        "variationLimitPct": 10,
+        "paymentDays": 30
+      },
+      "currency": "PHP",
+      "symbol": "₱",
+      "netInWords": "Pesos four hundred thousand only",
+      "regulation": "RA 9184 Revised IRR (retention, advance payment) · BIR RR 2-98 as amended (2% EWT) · NIRC s.108 and s.114(C) (VAT)",
+      "defaultRates": true,
+      "flags": [
+        {
+          "level": "check",
+          "code": "indicative-rates",
+          "message": "Every deduction rate on this bill is still the indicative default this tool ships with. Check each one against the contract agreement before the bill goes out."
+        }
+      ]
+    },
+    {
+      "no": 2,
+      "date": "2026-05-10",
+      "periodFrom": null,
+      "periodTo": null,
+      "final": false,
+      "note": "",
+      "items": [
+        {
+          "code": "1",
+          "part": "",
+          "description": "Work",
+          "unit": "nos",
+          "rate": 1000.00,
+          "contractQty": 1000,
+          "extra": false,
+          "previousQty": 400,
+          "presentQty": 400,
+          "upToDateQty": 800,
+          "previousAmount": 400000.00,
+          "presentAmount": 400000.00,
+          "upToDateAmount": 800000.00,
+          "carried": false,
+          "excessQty": 0,
+          "excessPct": 0,
+          "needsApproval": false
+        }
+      ],
+      "parts": [
+        {
+          "part": "",
+          "upToDate": 800000.00,
+          "previous": 400000.00,
+          "thisBill": 400000.00,
+          "contractAmount": 1000000.00
+        }
+      ],
+      "cumulative": {
+        "valueOfWork": 800000.00,
+        "supplyTax": 96000.00,
+        "retentionWithheld": 80000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 16000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 800000.00
+      },
+      "previous": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 40000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 400000.00
+      },
+      "thisBill": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 40000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 400000.00
+      },
+      "contractValue": 1000000.00,
+      "progressPct": 80,
+      "retentionHeld": 80000.00,
+      "retentionCap": 100000.00,
+      "advanceOutstanding": 0.00,
+      "paymentDueBy": "2026-06-09",
+      "retentionReleaseDue": null,
+      "terms": {
+        "market": "PH",
+        "contractValue": 0.00,
+        "retentionPct": 10,
+        "retentionCapPct": 10,
+        "defectLiabilityMonths": 12,
+        "advancePaid": 0.00,
+        "recoveryMethod": "percent-of-value",
+        "advanceRecoveryPct": 15,
+        "advanceRecoveryStartPct": 10,
+        "advanceRecoveryEndPct": 90,
+        "supplyTaxPct": 12,
+        "incomeTaxTdsPct": 2,
+        "incomeTaxTdsOn": "value-of-work",
+        "supplyTaxTdsPct": 5,
+        "supplyTaxTdsApplies": false,
+        "variationLimitPct": 10,
+        "paymentDays": 30
+      },
+      "currency": "PHP",
+      "symbol": "₱",
+      "netInWords": "Pesos four hundred thousand only",
+      "regulation": "RA 9184 Revised IRR (retention, advance payment) · BIR RR 2-98 as amended (2% EWT) · NIRC s.108 and s.114(C) (VAT)",
+      "defaultRates": true,
+      "flags": [
+        {
+          "level": "check",
+          "code": "indicative-rates",
+          "message": "Every deduction rate on this bill is still the indicative default this tool ships with. Check each one against the contract agreement before the bill goes out."
+        }
+      ]
+    }
+  ],
+  "draft": {
+    "date": "2026-12-20",
+    "periodFrom": null,
+    "periodTo": null,
+    "final": false,
+    "note": "",
+    "otherRecoveries": 0.00,
+    "retentionReleased": 0.00
+  }
+}

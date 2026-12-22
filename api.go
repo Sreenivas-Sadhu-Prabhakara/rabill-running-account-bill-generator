@@ -24,6 +24,7 @@ func (a *api) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/project", a.putProject)
 	mux.HandleFunc("PUT /api/terms", a.putTerms)
 	mux.HandleFunc("PUT /api/draft", a.putDraft)
+	mux.HandleFunc("POST /api/terms/notice", a.postNotice)
 
 	mux.HandleFunc("POST /api/items", a.postItem)
 	mux.HandleFunc("DELETE /api/items", a.deleteItem)
@@ -55,9 +56,12 @@ type indicativeDefaults struct {
 	Regulation               string        `json:"regulation"`
 }
 
-// defaultsFor describes a market's shipped figures.
-func defaultsFor(m rabill.Market) indicativeDefaults {
+// defaultsFor describes a market's shipped figures, and the rules they answer
+// to on a bill of the given date.
+func defaultsFor(m rabill.Market, on, advertised rabill.Date) indicativeDefaults {
 	terms := rabill.DefaultTerms(m)
+	facts := terms
+	facts.AdvertisedOn = advertised
 	advance := rabill.Pct(rabill.DefaultAdvancePctIN)
 	if m == rabill.MarketPH {
 		advance = rabill.DefaultAdvancePctPH
@@ -69,7 +73,7 @@ func defaultsFor(m rabill.Market) indicativeDefaults {
 		Terms:                    terms,
 		AdvancePct:               advance,
 		FinalRetentionReleasePct: rabill.DefaultFinalRetentionReleasePct,
-		Regulation:               terms.Regulation(),
+		Regulation:               facts.Regulation(on),
 	}
 }
 
@@ -81,11 +85,19 @@ type statutoryFigures struct {
 	TDS206AANoPANPct        rabill.Pct `json:"tds206aaNoPanPct"`
 	TDS194CSinglePaymentINR int64      `json:"tds194cSinglePaymentInr"`
 	TDS194CAnnualINR        int64      `json:"tds194cAnnualInr"`
-	GSTTDSPct               rabill.Pct `json:"gstTdsPct"`
-	GSTTDSThresholdINR      int64      `json:"gstTdsThresholdInr"`
-	EWTContractorPctPH      rabill.Pct `json:"ewtContractorPctPh"`
-	VATPctPH                rabill.Pct `json:"vatPctPh"`
-	WithholdingVATGovtPctPH rabill.Pct `json:"withholdingVatGovtPctPh"`
+	TDSPayerBusinessINR     int64      `json:"tdsPayerBusinessInr"`
+	TDSPayerProfessionINR   int64      `json:"tdsPayerProfessionInr"`
+	TDSSmallPayerPct        rabill.Pct `json:"tdsSmallPayerPct"`
+	TDSSmallPayerYearINR    int64      `json:"tdsSmallPayerYearInr"`
+	RetentionLoweredPctPH   rabill.Pct `json:"retentionLoweredPctPh"`
+
+	// IncomeTaxRules are the Indian rules before and from 1 April 2026.
+	IncomeTaxRules          []rabill.IncomeTaxRule `json:"incomeTaxRules"`
+	GSTTDSPct               rabill.Pct             `json:"gstTdsPct"`
+	GSTTDSThresholdINR      int64                  `json:"gstTdsThresholdInr"`
+	EWTContractorPctPH      rabill.Pct             `json:"ewtContractorPctPh"`
+	VATPctPH                rabill.Pct             `json:"vatPctPh"`
+	WithholdingVATGovtPctPH rabill.Pct             `json:"withholdingVatGovtPctPh"`
 }
 
 // itemQuantity is how much of an item has been measured, for the bill-of-
@@ -116,6 +128,9 @@ type statePayload struct {
 	ContractValue  rabill.Money                  `json:"contractValue"`
 	BOQTotal       rabill.Money                  `json:"boqTotal"`
 	Reconciliation rabill.Reconciliation         `json:"reconciliation"`
+	Notices        []termNotice                  `json:"notices"`
+	IncomeTaxRule  rabill.IncomeTaxRule          `json:"incomeTaxRule"`
+	Procurement    rabill.ProcurementRule        `json:"procurement"`
 	Defaults       map[string]indicativeDefaults `json:"defaults"`
 	Statutory      statutoryFigures              `json:"statutory"`
 	DataFile       string                        `json:"dataFile"`
@@ -142,9 +157,12 @@ func (a *api) state() statePayload {
 		Closed:         data.closed(),
 		ContractValue:  data.contractValue(),
 		Reconciliation: rabill.Reconcile(data.Bills),
+		Notices:        data.termNotices(),
+		IncomeTaxRule:  rabill.IncomeTaxRuleOn(data.Draft.Date),
+		Procurement:    rabill.ProcurementRuleFor(data.Terms.AdvertisedOn),
 		Defaults: map[string]indicativeDefaults{
-			string(rabill.MarketIN): defaultsFor(rabill.MarketIN),
-			string(rabill.MarketPH): defaultsFor(rabill.MarketPH),
+			string(rabill.MarketIN): defaultsFor(rabill.MarketIN, data.Draft.Date, rabill.Date{}),
+			string(rabill.MarketPH): defaultsFor(rabill.MarketPH, data.Draft.Date, data.Terms.AdvertisedOn),
 		},
 		Statutory: statutoryFigures{
 			TDS194CIndividualHUFPct: rabill.TDS194CIndividualHUFPct,
@@ -152,6 +170,15 @@ func (a *api) state() statePayload {
 			TDS206AANoPANPct:        rabill.TDS206AANoPANPct,
 			TDS194CSinglePaymentINR: rabill.TDS194CSinglePaymentINR,
 			TDS194CAnnualINR:        rabill.TDS194CAnnualINR,
+			TDSPayerBusinessINR:     rabill.TDSPayerBusinessINR,
+			TDSPayerProfessionINR:   rabill.TDSPayerProfessionINR,
+			TDSSmallPayerPct:        rabill.TDSSmallPayerPct,
+			TDSSmallPayerYearINR:    rabill.TDSSmallPayerYearINR,
+			RetentionLoweredPctPH:   rabill.RetentionLoweredPctPH,
+			IncomeTaxRules: []rabill.IncomeTaxRule{
+				rabill.IncomeTaxRuleOn(rabill.IncomeTaxAct2025On.AddDays(-1)),
+				rabill.IncomeTaxRuleOn(rabill.IncomeTaxAct2025On),
+			},
 			GSTTDSPct:               rabill.GSTTDSPct,
 			GSTTDSThresholdINR:      rabill.GSTTDSContractThresholdINR,
 			EWTContractorPctPH:      rabill.EWTContractorPctPH,
@@ -244,6 +271,22 @@ func (a *api) putTerms(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"terms": saved})
 }
 
+// postNotice takes the new figure a notice offers, or keeps the saved one.
+func (a *api) postNotice(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code string `json:"code"`
+		Take bool   `json:"take"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if err := a.store.answerNotice(in.Code, in.Take); err != nil {
+		writeProblem(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"answered": in.Code})
+}
+
 // putDraft saves what the open bill carries of its own.
 func (a *api) putDraft(w http.ResponseWriter, r *http.Request) {
 	var in draft
@@ -328,6 +371,7 @@ func (a *api) getBill(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"bill":    bill,
 		"project": data.Project,
+		"notes":   bill.CitationNotes(),
 		"sheets":  measurementSheets(data, bill),
 	})
 }

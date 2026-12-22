@@ -3,6 +3,7 @@ package rabill
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDefaultTermsAreTheFiguresDocumented(t *testing.T) {
@@ -15,7 +16,7 @@ func TestDefaultTermsAreTheFiguresDocumented(t *testing.T) {
 		{"retention ceiling", in.RetentionCapPct, DefaultRetentionCapPctIN},
 		{"advance recovery", in.AdvanceRecoveryPct, DefaultAdvanceRecoveryPct},
 		{"GST on a works contract", in.SupplyTaxPct, DefaultGSTWorksContractPct},
-		{"TDS under s.194C", in.IncomeTaxTDSPct, TDS194COtherPct},
+		{"contractor TDS", in.IncomeTaxTDSPct, TDS194COtherPct},
 		{"GST TDS under s.51", in.SupplyTaxTDSPct, GSTTDSPct},
 		{"deviation limit", in.VariationLimitPct, DefaultVariationLimitPct},
 	} {
@@ -44,7 +45,7 @@ func TestDefaultTermsAreTheFiguresDocumented(t *testing.T) {
 		got, want Pct
 	}{
 		{"retention", ph.RetentionPct, DefaultRetentionPctPH},
-		{"retention ceiling", ph.RetentionCapPct, DefaultRetentionCapPctPH},
+		{"retention ceiling", ph.RetentionCapPct, 0},
 		{"VAT", ph.SupplyTaxPct, DefaultVATPctPH},
 		{"expanded withholding tax", ph.IncomeTaxTDSPct, EWTContractorPctPH},
 		{"withholding VAT", ph.SupplyTaxTDSPct, WithholdingVATGovtPctPH},
@@ -52,6 +53,9 @@ func TestDefaultTermsAreTheFiguresDocumented(t *testing.T) {
 		if c.got != c.want {
 			t.Errorf("Philippines: %s = %s%%, want %s%%", c.name, c.got, c.want)
 		}
+	}
+	if ph.RetentionRule != RetentionUntilHalf {
+		t.Errorf("Philippines: retention rule %q, want it to stop at half the work", ph.RetentionRule)
 	}
 	if ph.Market.Currency() != "PHP" {
 		t.Errorf("Philippines: currency %q", ph.Market.Currency())
@@ -63,9 +67,9 @@ func TestDefaultTermsAreTheFiguresDocumented(t *testing.T) {
 		name      string
 		got, want Pct
 	}{
-		{"s.194C, individual or HUF payee", TDS194CIndividualHUFPct, 100},
-		{"s.194C, other payee", TDS194COtherPct, 200},
-		{"s.206AA, no PAN", TDS206AANoPANPct, 2000},
+		{"contractor TDS, individual or HUF", TDS194CIndividualHUFPct, 100},
+		{"contractor TDS, any other", TDS194COtherPct, 200},
+		{"contractor TDS, no PAN", TDS206AANoPANPct, 2000},
 		{"s.51 GST TDS", GSTTDSPct, 200},
 		{"EWT on contractors", EWTContractorPctPH, 200},
 		{"VAT", DefaultVATPctPH, 1200},
@@ -82,7 +86,7 @@ func TestDefaultTermsAreTheFiguresDocumented(t *testing.T) {
 		t.Errorf("the s.51 contract threshold is %d, want 250000", GSTTDSContractThresholdINR)
 	}
 	if TDS194CSinglePaymentINR != 30000 || TDS194CAnnualINR != 100000 {
-		t.Errorf("the s.194C thresholds are %d and %d", TDS194CSinglePaymentINR, TDS194CAnnualINR)
+		t.Errorf("the contractor TDS thresholds are %d and %d", TDS194CSinglePaymentINR, TDS194CAnnualINR)
 	}
 }
 
@@ -263,14 +267,14 @@ func TestIsIndicativeDefaultIgnoresWhatIsNotARate(t *testing.T) {
 }
 
 func TestRegulationNamesTheRulesOfTheMarket(t *testing.T) {
-	in := DefaultTerms(MarketIN).Regulation()
-	for _, want := range []string{"194C", "s.51"} {
+	in := DefaultTerms(MarketIN).Regulation(NewDate(2026, time.December, 22))
+	for _, want := range []string{"s.393(1) Table Sl. No. 6(i)", "payment code 1024", "s.51"} {
 		if !strings.Contains(in, want) {
 			t.Errorf("the Indian footnote %q does not mention %q", in, want)
 		}
 	}
-	ph := DefaultTerms(MarketPH).Regulation()
-	for _, want := range []string{"RA 9184", "RR 2-98", "NIRC"} {
+	ph := DefaultTerms(MarketPH).Regulation(NewDate(2026, time.December, 22))
+	for _, want := range []string{"RA 12009", "s.71.2.8", "RA 9184", "RR 2-98", "NIRC"} {
 		if !strings.Contains(ph, want) {
 			t.Errorf("the Philippine footnote %q does not mention %q", ph, want)
 		}

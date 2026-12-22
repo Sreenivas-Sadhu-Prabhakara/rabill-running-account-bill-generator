@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "project": {
+    "work": "Drain, Ward 4",
+    "client": "Town office",
+    "contractor": "Test builder",
+    "agreementNo": "",
+    "workOrderNo": "",
+    "site": "",
+    "startedOn": null,
+    "dueOn": null
+  },
+  "terms": {
+    "market": "IN",
+    "contractValue": 0.00,
+    "retentionPct": 5,
+    "retentionCapPct": 5,
+    "defectLiabilityMonths": 12,
+    "advancePaid": 0.00,
+    "recoveryMethod": "percent-of-value",
+    "advanceRecoveryPct": 15,
+    "advanceRecoveryStartPct": 10,
+    "advanceRecoveryEndPct": 90,
+    "supplyTaxPct": 12,
+    "incomeTaxTdsPct": 2,
+    "incomeTaxTdsOn": "value-of-work",
+    "supplyTaxTdsPct": 2,
+    "supplyTaxTdsApplies": false,
+    "variationLimitPct": 10,
+    "paymentDays": 30
+  },
+  "boq": [
+    {
+      "code": "1",
+      "part": "",
+      "description": "Work",
+      "unit": "nos",
+      "contractQty": 1000,
+      "rate": 1000.00,
+      "extra": false
+    }
+  ],
+  "measurements": [
+    {
+      "id": "83a5cdcd6ed6a3e9",
+      "itemCode": "1",
+      "billNo": 1,
+      "date": "2025-09-15",
+      "where": "x",
+      "page": "",
+      "nos": 400,
+      "length": 0,
+      "breadth": 0,
+      "depth": 0,
+      "deduct": false,
+      "note": ""
+    },
+    {
+      "id": "719a1b7f63977231",
+      "itemCode": "1",
+      "billNo": 2,
+      "date": "2026-05-10",
+      "where": "x",
+      "page": "",
+      "nos": 400,
+      "length": 0,
+      "breadth": 0,
+      "depth": 0,
+      "deduct": false,
+      "note": ""
+    }
+  ],
+  "bills": [
+    {
+      "no": 1,
+      "date": "2025-09-15",
+      "periodFrom": null,
+      "periodTo": null,
+      "final": false,
+      "note": "",
+      "items": [
+        {
+          "code": "1",
+          "part": "",
+          "description": "Work",
+          "unit": "nos",
+          "rate": 1000.00,
+          "contractQty": 1000,
+          "extra": false,
+          "previousQty": 0,
+          "presentQty": 400,
+          "upToDateQty": 400,
+          "previousAmount": 0.00,
+          "presentAmount": 400000.00,
+          "upToDateAmount": 400000.00,
+          "carried": false,
+          "excessQty": 0,
+          "excessPct": 0,
+          "needsApproval": false
+        }
+      ],
+      "parts": [
+        {
+          "part": "",
+          "upToDate": 400000.00,
+          "previous": 0.00,
+          "thisBill": 400000.00,
+          "contractAmount": 1000000.00
+        }
+      ],
+      "cumulative": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 20000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 420000.00
+      },
+      "previous": {
+        "valueOfWork": 0.00,
+        "supplyTax": 0.00,
+        "retentionWithheld": 0.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 0.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 0.00
+      },
+      "thisBill": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 20000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 420000.00
+      },
+      "contractValue": 1000000.00,
+      "progressPct": 40,
+      "retentionHeld": 20000.00,
+      "retentionCap": 50000.00,
+      "advanceOutstanding": 0.00,
+      "paymentDueBy": "2025-10-15",
+      "retentionReleaseDue": null,
+      "terms": {
+        "market": "IN",
+        "contractValue": 0.00,
+        "retentionPct": 5,
+        "retentionCapPct": 5,
+        "defectLiabilityMonths": 12,
+        "advancePaid": 0.00,
+        "recoveryMethod": "percent-of-value",
+        "advanceRecoveryPct": 15,
+        "advanceRecoveryStartPct": 10,
+        "advanceRecoveryEndPct": 90,
+        "supplyTaxPct": 12,
+        "incomeTaxTdsPct": 2,
+        "incomeTaxTdsOn": "value-of-work",
+        "supplyTaxTdsPct": 2,
+        "supplyTaxTdsApplies": false,
+        "variationLimitPct": 10,
+        "paymentDays": 30
+      },
+      "currency": "INR",
+      "symbol": "₹",
+      "netInWords": "Rupees four lakh twenty thousand only",
+      "regulation": "Income-tax Act s.194C (TDS) · CGST Act s.51 (GST TDS) · contract retention and defect-liability clauses",
+      "defaultRates": false,
+      "flags": null
+    },
+    {
+      "no": 2,
+      "date": "2026-05-10",
+      "periodFrom": null,
+      "periodTo": null,
+      "final": false,
+      "note": "",
+      "items": [
+        {
+          "code": "1",
+          "part": "",
+          "description": "Work",
+          "unit": "nos",
+          "rate": 1000.00,
+          "contractQty": 1000,
+          "extra": false,
+          "previousQty": 400,
+          "presentQty": 400,
+          "upToDateQty": 800,
+          "previousAmount": 400000.00,
+          "presentAmount": 400000.00,
+          "upToDateAmount": 800000.00,
+          "carried": false,
+          "excessQty": 0,
+          "excessPct": 0,
+          "needsApproval": false
+        }
+      ],
+      "parts": [
+        {
+          "part": "",
+          "upToDate": 800000.00,
+          "previous": 400000.00,
+          "thisBill": 400000.00,
+          "contractAmount": 1000000.00
+        }
+      ],
+      "cumulative": {
+        "valueOfWork": 800000.00,
+        "supplyTax": 96000.00,
+        "retentionWithheld": 40000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 16000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 840000.00
+      },
+      "previous": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 20000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 420000.00
+      },
+      "thisBill": {
+        "valueOfWork": 400000.00,
+        "supplyTax": 48000.00,
+        "retentionWithheld": 20000.00,
+        "retentionReleased": 0.00,
+        "advanceRecovery": 0.00,
+        "incomeTaxTds": 8000.00,
+        "supplyTaxTds": 0.00,
+        "otherRecoveries": 0.00,
+        "netPayable": 420000.00
+      },
+      "contractValue": 1000000.00,
+      "progressPct": 80,
+      "retentionHeld": 40000.00,
+      "retentionCap": 50000.00,
+      "advanceOutstanding": 0.00,
+      "paymentDueBy": "2026-06-09",
+      "retentionReleaseDue": null,
+      "terms": {
+        "market": "IN",
+        "contractValue": 0.00,
+        "retentionPct": 5,
+        "retentionCapPct": 5,
+        "defectLiabilityMonths": 12,
+        "advancePaid": 0.00,
+        "recoveryMethod": "percent-of-value",
+        "advanceRecoveryPct": 15,
+        "advanceRecoveryStartPct": 10,
+        "advanceRecoveryEndPct": 90,
+        "supplyTaxPct": 12,
+        "incomeTaxTdsPct": 2,
+        "incomeTaxTdsOn": "value-of-work",
+        "supplyTaxTdsPct": 2,
+        "supplyTaxTdsApplies": false,
+        "variationLimitPct": 10,
+        "paymentDays": 30
+      },
+      "currency": "INR",
+      "symbol": "₹",
+      "netInWords": "Rupees four lakh twenty thousand only",
+      "regulation": "Income-tax Act s.194C (TDS) · CGST Act s.51 (GST TDS) · contract retention and defect-liability clauses",
+      "defaultRates": false,
+      "flags": null
+    }
+  ],
+  "draft": {
+    "date": "2026-12-20",
+    "periodFrom": null,
+    "periodTo": null,
+    "final": false,
+    "note": "",
+    "otherRecoveries": 0.00,
+    "retentionReleased": 0.00
+  }
+}

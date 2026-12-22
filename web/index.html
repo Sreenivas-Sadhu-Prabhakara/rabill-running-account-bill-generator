@@ -31,7 +31,7 @@
         <p class="lede">Keep the bill of quantities and the measurement book here, and every RA bill is the work done to date less everything certified in the bill before it — with retention, advance recovery and tax deducted at source worked out down to the net payable.</p>
         <div class="who">
           <span class="pill">Civil contractors, sub-contractors and PMCs</span>
-          <span class="pill reg">s.194C TDS · CGST s.51 · RA 9184 IRR · BIR RR 2-98</span>
+          <span class="pill reg">TDS s.393(1), was s.194C · CGST s.51 · RA 12009 IRR · BIR RR 2-98</span>
         </div>
       </div>
     </section>
@@ -46,6 +46,7 @@
       </nav>
 
       <div class="note" id="banner" hidden></div>
+      <div id="notices"></div>
 
       <!-- This bill ------------------------------------------------------- -->
       <div id="panel-bill">
@@ -94,6 +95,13 @@
                 <label for="b-note">Note on the bill</label>
                 <div class="inp"><input type="text" id="b-note" autocomplete="off" maxlength="200"></div>
               </div>
+            </div>
+            <div class="field" id="b-past-half-field" hidden>
+              <label for="b-past-half">Work past the half-way point</label>
+              <select id="b-past-half">
+                <option value="0">Satisfactory and on schedule: hold no more retention</option>
+              </select>
+              <p class="hint">Only counts once half the contract value is done. The agency decides this for each bill, so check it every time.</p>
             </div>
             <div class="field">
               <label class="check"><input type="checkbox" id="b-final"> <span>This is the <strong>final bill</strong> and closes the account</span></label>
@@ -521,6 +529,29 @@
               </select>
               <p class="hint" id="c-market-hint"></p>
             </div>
+            <div class="field" id="c-client-field">
+              <label for="c-client-kind">Who is the client?</label>
+              <select id="c-client-kind">
+                <option value="">Not said yet</option>
+                <option value="entity">A company, firm, government body, trust or society</option>
+                <option value="individual-over-limit">An individual or HUF with a turnover above the limit last year</option>
+                <option value="individual-below-limit">An individual or HUF at or below the limit</option>
+                <option value="personal-work">An individual or HUF, for personal work such as their own house</option>
+              </select>
+              <p class="hint" id="c-client-hint"></p>
+            </div>
+            <div class="field" id="c-advertised-field" hidden>
+              <label for="c-advertised">Project advertised on <span class="hint">government work only</span></label>
+              <div class="inp"><input type="date" id="c-advertised"></div>
+              <p class="hint">Projects advertised from 25 February 2025 follow RA 12009. Earlier ones stay under RA 9184.</p>
+            </div>
+            <div class="field" id="c-rule-field" hidden>
+              <label for="c-retention-rule">When retention stops</label>
+              <select id="c-retention-rule">
+                <option value="until-half">Government rule: at half the work, if satisfactory and on schedule</option>
+                <option value="to-ceiling">At a ceiling the contract sets</option>
+              </select>
+            </div>
 
             <div class="row2">
               <div class="field">
@@ -540,7 +571,7 @@
                 <div class="inp has-suf"><input type="text" id="c-retention" inputmode="decimal" autocomplete="off"><span class="suf">%</span></div>
                 <p class="hint" id="c-retention-hint"></p>
               </div>
-              <div class="field">
+              <div class="field" id="c-retention-cap-field">
                 <label for="c-retention-cap">Retention ceiling <span class="hint">of the contract value; 0 for none</span></label>
                 <div class="inp has-suf"><input type="text" id="c-retention-cap" inputmode="decimal" autocomplete="off"><span class="suf">%</span></div>
               </div>

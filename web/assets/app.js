@@ -306,6 +306,41 @@
     });
   }
 
+  // Figures saved in the terms that are out of date. Nothing changes until the
+  // user picks one of the buttons.
+  function renderNotices() {
+    var holder = $("notices");
+    clear(holder);
+    (state.notices || []).forEach(function (n) {
+      var box = document.createElement("section");
+      box.className = "card";
+      var heading = document.createElement("h2");
+      heading.appendChild(document.createTextNode("A saved figure is out of date"));
+      var text = document.createElement("p");
+      text.appendChild(document.createTextNode(n.message));
+      var row = document.createElement("div");
+      row.className = "btnrow";
+      [[n.take, true, "btn primary"], [n.keep, false, "btn ghost"]].forEach(function (choice) {
+        if (!choice[0]) { return; }
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = choice[2];
+        button.appendChild(document.createTextNode(choice[0]));
+        button.addEventListener("click", function () {
+          api("POST", "/api/terms/notice", { code: n.code, take: choice[1] }).then(function () {
+            banner("");
+            return refresh();
+          }).catch(function (err) { banner(err.message, err.problems); });
+        });
+        row.appendChild(button);
+      });
+      box.appendChild(heading);
+      box.appendChild(text);
+      box.appendChild(row);
+      holder.appendChild(box);
+    });
+  }
+
   function renderBill() {
     var bill = state.openBill;
     var heading = $("bill-heading");
@@ -353,6 +388,7 @@
     $("b-released").value = Number(d.retentionReleased) ? String(d.retentionReleased) : "";
     $("b-note").value = d.note || "";
     $("b-final").checked = !!d.final;
+    renderPastHalf(d);
     setText($("b-other-sym"), symbol());
     setText($("b-released-sym"), symbol());
 
@@ -360,6 +396,28 @@
     $("b-print").href = "print.html?no=open";
     $("b-csv").href = "/api/bill.csv?no=open";
     $("b-print").textContent = "Printable RA bill " + no;
+  }
+
+  // How much retention this bill holds on work past the half-way point:
+  // Philippine government contracts only.
+  function renderPastHalf(d) {
+    var t = state.terms;
+    show($("b-past-half-field"), t.market === "PH" && t.retentionRule === "until-half");
+    var picker = $("b-past-half");
+    while (picker.options.length > 1) { picker.remove(1); }
+    var saved = Number(d.retentionPastHalfPct) || 0;
+    var lowered = Number(state.statutory.retentionLoweredPctPh);
+    var shares = [Number(t.retentionPct), lowered];
+    if (shares.indexOf(saved) < 0) { shares.push(saved); }
+    shares.forEach(function (share, i) {
+      if (!share || shares.indexOf(share) !== i) { return; }
+      var option = document.createElement("option");
+      option.value = String(share);
+      option.appendChild(document.createTextNode("Late or unsatisfactory: hold " + pct(share) +
+        (share === lowered && share !== Number(t.retentionPct) ? ", if the agency lowered it (RA 12009 only)" : "")));
+      picker.appendChild(option);
+    });
+    picker.value = String(saved);
   }
 
   function saveDraft() {
@@ -370,7 +428,8 @@
       final: $("b-final").checked,
       note: $("b-note").value,
       otherRecoveries: $("b-other").value || 0,
-      retentionReleased: $("b-released").value || 0
+      retentionReleased: $("b-released").value || 0,
+      retentionPastHalfPct: $("b-past-half").value || 0
     };
     setText($("b-saved"), "Saving…");
     return api("PUT", "/api/draft", body).then(function () {
@@ -784,30 +843,42 @@
     if (!d) { return; }
     var t = d.terms;
     var inIndia = d.market === "IN";
+    var tds = state.incomeTaxRule;
+    var untilHalf = $("c-retention-rule").value === "until-half";
+    var s = state.statutory;
 
     setText($("c-market-hint"), "Named rules: " + d.regulation);
     setText($("c-retention-hint"), inIndia
       ? "Indicative: " + pct(t.retentionPct) + " of the value of work, to a ceiling of " + pct(t.retentionCapPct) + " of the contract value, which is the common CPWD-style term. The contract agreement governs."
-      : "Indicative: " + pct(t.retentionPct) + " of every progress payment, to a ceiling of " + pct(t.retentionCapPct) + " of the contract price, per section 62.1 of the Revised IRR of RA 9184. The contract agreement governs.");
-    setText($("c-advance-hint"), "Indicative: an advance of " + pct(d.advancePct) + " of the contract value" + (inIndia ? "" : ", the limit in section 88.2.1 of the Revised IRR") + ". Enter what was actually paid.");
+      : untilHalf
+        ? "Government work: " + pct(t.retentionPct) + " of every progress payment until half the work is done, then nothing more while the work is satisfactory and on schedule. " + "Rule: " + state.procurement.retention + ". It is released on final acceptance. The contract agreement governs."
+        : "A private contract sets its own retention. Enter what yours says.");
+    setText($("c-advance-hint"), "Indicative: an advance of " + pct(d.advancePct) + " of the contract value" + (inIndia ? "" : ", the most a government contract allows, in one sum or two instalments (" + state.procurement.advance + ")") + ". Enter what was actually paid.");
     setText($("c-recovery-hint"), "Indicative: " + pct(t.advanceRecoveryPct) + " of each bill's value of work, until the advance is recovered in full. A final bill recovers whatever is left.");
     setText($("c-dlp-hint"), "Indicative: " + t.defectLiabilityMonths + " months from the final bill, after which the balance of retention falls due.");
     setText($("c-supply-tax-hint"), inIndia
-      ? "Indicative: " + pct(t.supplyTaxPct) + " GST on a works contract to a non-government client. Concessional rates apply to some government and affordable-housing work."
+      ? "Indicative: " + pct(t.supplyTaxPct) + " GST on a works contract, for government and private clients, since 22 September 2025. The 12% rate for some government work ended the day before. The 1% and 5% rates are for a promoter selling homes, not for the contractor."
       : "Indicative: " + pct(t.supplyTaxPct) + " VAT on the sale of services, under section 108 of the National Internal Revenue Code as amended.");
     setText($("c-income-tds-hint"), inIndia
-      ? "Indicative: " + pct(t.incomeTaxTdsPct) + " under section 194C of the Income-tax Act where the payee is not an individual or a Hindu undivided family; " + pct(state.statutory.tds194cIndividualHufPct) + " where it is, and " + pct(state.statutory.tds206aaNoPanPct) + " under section 206AA with no PAN."
+      ? "Indicative: " + pct(t.incomeTaxTdsPct) + " where you, the contractor, are not an individual or a Hindu undivided family; " + pct(s.tds194cIndividualHufPct) + " where you are, and " + pct(s.tds206aaNoPanPct) + " under " + tds.noPanSection + " with no valid PAN. For the open bill's date: " + tds.act + ", " + tds.section + "."
       : "Indicative: " + pct(t.incomeTaxTdsPct) + " expanded withholding tax on income payments to contractors, under Revenue Regulations 2-98 as amended.");
     setText($("c-supply-tds-hint"), inIndia
       ? "Indicative: " + pct(t.supplyTaxTdsPct) + " GST TDS under section 51 of the CGST Act, which a government department and the other notified deductors must deduct on a contract whose total value is more than " + money(state.statutory.gstTdsThresholdInr) + ". Leave it off for a private client."
       : "Indicative: " + pct(t.supplyTaxTdsPct) + " creditable withholding VAT, which a government payor withholds under section 114(C) of the National Internal Revenue Code. Leave it off for a private client.");
-    setText($("c-variation-hint"), "Indicative: " + pct(t.variationLimitPct) + ", the limit in section 162.1 of the Revised IRR of RA 9184 and close to a CPWD-style deviation clause.");
+    setText($("c-variation-hint"), "Indicative: " + pct(t.variationLimitPct) + (inIndia
+      ? ", close to a CPWD-style deviation clause."
+      : ". On government work additive variation orders may total 10% of the original contract price, or up to 20% in exceptional urgent cases the head of the agency allows (" + state.procurement.variation + ")."));
+    setText($("c-client-hint"), "This decides whether the client deducts income tax. An individual or HUF deducts only if last year's turnover was above " +
+      "₹" + Number(s.tdsPayerBusinessInr).toLocaleString("en-IN") + " in business or ₹" + Number(s.tdsPayerProfessionInr).toLocaleString("en-IN") + " in a profession, and not on personal work. Any other individual or HUF deducts " + pct(s.tdsSmallPayerPct) + " only after paying you more than ₹" + Number(s.tdsSmallPayerYearInr).toLocaleString("en-IN") + " in a tax year (" + tds.smallPayer + ").");
   }
 
   function fillTerms(t) {
     $("c-market").value = t.market;
     $("c-contract-value").value = Number(t.contractValue) ? String(t.contractValue) : "";
     $("c-advance").value = Number(t.advancePaid) ? String(t.advancePaid) : "";
+    $("c-client-kind").value = t.clientKind || "";
+    $("c-advertised").value = t.advertisedOn || "";
+    $("c-retention-rule").value = t.retentionRule || "to-ceiling";
     $("c-retention").value = String(t.retentionPct);
     $("c-retention-cap").value = String(t.retentionCapPct);
     $("c-dlp").value = String(t.defectLiabilityMonths);
@@ -831,6 +902,12 @@
     show($("c-recovery-pct-field"), !proRata);
     show($("c-supply-tds-field"), $("c-supply-tds-applies").checked);
 
+    var ph = $("c-market").value === "PH";
+    show($("c-client-field"), !ph);
+    show($("c-advertised-field"), ph);
+    show($("c-rule-field"), ph);
+    show($("c-retention-cap-field"), !(ph && $("c-retention-rule").value === "until-half"));
+
     var sym = $("c-market").value === "PH" ? "₱" : "₹";
     setText($("c-cv-sym"), sym);
     setText($("c-adv-sym"), sym);
@@ -853,12 +930,19 @@
     var body = $("c-statutory");
     clear(body);
     var s = state.statutory;
+    var old = s.incomeTaxRules[0];
+    var now = s.incomeTaxRules[1];
     [
-      ["Income-tax Act s.194C, payee an individual or a Hindu undivided family", pct(s.tds194cIndividualHufPct)],
-      ["Income-tax Act s.194C, any other payee", pct(s.tds194cOtherPct)],
-      ["Income-tax Act s.206AA, payee has furnished no PAN", pct(s.tds206aaNoPanPct)],
-      ["s.194C(5) threshold, a single payment", "₹" + Number(s.tds194cSinglePaymentInr).toLocaleString("en-IN")],
-      ["s.194C(5) threshold, in a financial year", "₹" + Number(s.tds194cAnnualInr).toLocaleString("en-IN")],
+      ["Credited or paid up to 31 March 2026", old.act + ", " + old.section + "; no PAN: " + old.noPanSection + "; return: " + old.return + "; certificate: " + old.certificate],
+      ["Credited or paid from 1 April 2026", now.act + ", " + now.section + "; no PAN: " + now.noPanSection + "; return: " + now.return + "; certificate: " + now.certificate],
+      ["Contractor TDS, contractor an individual or a Hindu undivided family (payment code " + now.individualCode + ")", pct(s.tds194cIndividualHufPct)],
+      ["Contractor TDS, any other contractor (payment code " + now.otherCode + ")", pct(s.tds194cOtherPct)],
+      ["Contractor TDS, no valid PAN", pct(s.tds206aaNoPanPct)],
+      ["Contractor TDS applies above, a single payment", "₹" + Number(s.tds194cSinglePaymentInr).toLocaleString("en-IN")],
+      ["Contractor TDS applies above, in a tax year", "₹" + Number(s.tds194cAnnualInr).toLocaleString("en-IN")],
+      ["An individual or HUF client deducts only if last year's turnover was above, business", "₹" + Number(s.tdsPayerBusinessInr).toLocaleString("en-IN")],
+      ["The same, profession", "₹" + Number(s.tdsPayerProfessionInr).toLocaleString("en-IN")],
+      ["Any other individual or HUF deducts " + pct(s.tdsSmallPayerPct) + " (" + now.smallPayer + "; " + old.smallPayer + " before April 2026) above, in a tax year", "₹" + Number(s.tdsSmallPayerYearInr).toLocaleString("en-IN")],
       ["CGST Act s.51, GST deducted at source", pct(s.gstTdsPct)],
       ["CGST Act s.51, contract-value threshold", "₹" + Number(s.gstTdsThresholdInr).toLocaleString("en-IN")],
       ["BIR RR 2-98 as amended, expanded withholding tax on contractors", pct(s.ewtContractorPctPh)],
@@ -867,7 +951,7 @@
     ].forEach(function (pair) {
       var tr = document.createElement("tr");
       tr.appendChild(td(pair[0]));
-      tr.appendChild(td(pair[1], "num"));
+      tr.appendChild(td(pair[1], /^[₹\d]/.test(pair[1]) ? "num" : ""));
       body.appendChild(tr);
     });
   }
@@ -893,7 +977,15 @@
   }
 
   function saveTerms() {
+    var saved = state.terms;
+    var rule = $("c-retention-rule").value;
+    // A contract still on the old default stays marked as such until the user
+    // answers the notice, so saving another field cannot answer it for them.
+    if (rule === "to-ceiling" && saved.market === "PH" && !saved.retentionRule) { rule = ""; }
     var body = {
+      clientKind: $("c-client-kind").value,
+      advertisedOn: $("c-advertised").value || null,
+      retentionRule: rule,
       market: $("c-market").value,
       contractValue: $("c-contract-value").value || 0,
       retentionPct: $("c-retention").value || 0,
@@ -924,6 +1016,7 @@
   /* ---------- drawing everything ---------- */
 
   function render() {
+    renderNotices();
     renderDraftFields();
     renderBill();
     renderItemPicker();
@@ -937,49 +1030,14 @@
     setText($("i-rate-sym"), symbol());
   }
 
-  /* ---------- the theme toggle ---------- */
-
-  function wireTheme() {
-    var root = document.documentElement;
-    var button = document.querySelector("[data-themer]");
-    if (!button) { return; }
-
-    function stored() { try { return localStorage.getItem("omsme-theme"); } catch (e) { return null; } }
-    function current() {
-      var t = root.getAttribute("data-theme");
-      if (t) { return t; }
-      return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
-    }
-    function paint() {
-      var dark = current() === "dark";
-      button.textContent = dark ? "☀ Light" : "☾ Dark";
-      button.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-    }
-
-    paint();
-    button.addEventListener("click", function () {
-      var next = current() === "dark" ? "light" : "dark";
-      root.setAttribute("data-theme", next);
-      try { localStorage.setItem("omsme-theme", next); } catch (e) { /* private browsing */ }
-      paint();
-    });
-    if (window.matchMedia) {
-      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
-        if (!stored()) { paint(); }
-      });
-    }
-  }
-
   /* ---------- wiring ---------- */
 
   function wire() {
-    wireTheme();
-
     Array.prototype.forEach.call($("tabs").querySelectorAll("button"), function (b) {
       b.addEventListener("click", function () { selectPanel(b.getAttribute("data-panel")); });
     });
 
-    ["b-date", "b-period-from", "b-period-to", "b-other", "b-released", "b-note", "b-final"].forEach(function (id) {
+    ["b-date", "b-period-from", "b-period-to", "b-other", "b-released", "b-note", "b-final", "b-past-half"].forEach(function (id) {
       $(id).addEventListener("change", saveDraft);
     });
 
@@ -1017,10 +1075,13 @@
       t.contractValue = $("c-contract-value").value || 0;
       t.advancePaid = $("c-advance").value || 0;
       t.supplyTaxTdsApplies = $("c-supply-tds-applies").checked;
+      t.clientKind = $("c-client-kind").value;
+      t.advertisedOn = $("c-advertised").value;
       fillTerms(t);
       message($("c-terms-problem"), "These are the indicative defaults again. They are not saved until you save the terms.");
     });
     $("c-market").addEventListener("change", function () { syncTermsVisibility(); renderTermsHints(); });
+    $("c-retention-rule").addEventListener("change", function () { syncTermsVisibility(); renderTermsHints(); });
     $("c-recovery-method").addEventListener("change", syncTermsVisibility);
     $("c-supply-tds-applies").addEventListener("change", syncTermsVisibility);
   }

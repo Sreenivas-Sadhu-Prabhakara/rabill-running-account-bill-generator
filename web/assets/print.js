@@ -296,8 +296,12 @@
       body.appendChild(tr);
     }
 
+    var untilHalf = t.retentionRule === "until-half";
     rate("Retention / security withheld", pct(t.retentionPct) + " of the value of work done" +
-      (Number(t.retentionCapPct) ? ", to a ceiling of " + pct(t.retentionCapPct) + " of the contract value" : ""));
+      (untilHalf ? " until half the contract value is done, then " + (Number(bill.retentionPastHalfPct)
+        ? pct(bill.retentionPastHalfPct) + ", the work being late or unsatisfactory"
+        : "none while the work is satisfactory and on schedule") : "") +
+      (!untilHalf && Number(t.retentionCapPct) ? ", to a ceiling of " + pct(t.retentionCapPct) + " of the contract value" : ""));
     if (Number(t.advancePaid)) {
       rate("Mobilisation advance paid", money(t.advancePaid));
       rate("Recovered", t.recoveryMethod === "pro-rata"
@@ -307,8 +311,11 @@
     if (Number(t.supplyTaxPct)) {
       rate(market === "PH" ? "Value-added tax charged" : "GST charged on the works contract", pct(t.supplyTaxPct));
     }
-    if (Number(t.incomeTaxTdsPct)) {
-      rate(market === "PH" ? "Expanded withholding tax" : "Income tax deducted at source (s.194C)",
+    if (bill.noIncomeTaxWhy) {
+      rate("Income tax deducted at source", "none: " + bill.noIncomeTaxWhy);
+    } else if (Number(t.incomeTaxTdsPct)) {
+      // A bill certified before this field existed keeps the section it was certified with.
+      rate(market === "PH" ? "Expanded withholding tax" : "Income tax deducted at source (" + (bill.incomeTaxRule || "s.194C") + ")",
         pct(t.incomeTaxTdsPct) + " of " + (t.incomeTaxTdsOn === "value-less-advance-recovery"
           ? "the value of work less the advance recovered" : "the value of work done"));
     }
@@ -329,29 +336,6 @@
     setText($("p-foot"), "Prepared on this contractor's own machine. Figures are worked out from the bill of quantities and " +
       "the measurement book recorded in it: the amount claimed on each item is its value up to date less the value the " +
       "previous bill was certified at. This is a bill for certification, not a certificate of payment and not tax advice.");
-  }
-
-  function wireTheme() {
-    var root = document.documentElement;
-    var button = document.querySelector("[data-themer]");
-    if (!button) { return; }
-    function current() {
-      var t = root.getAttribute("data-theme");
-      if (t) { return t; }
-      return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
-    }
-    function paint() {
-      var dark = current() === "dark";
-      button.textContent = dark ? "☀ Light" : "☾ Dark";
-      button.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-    }
-    paint();
-    button.addEventListener("click", function () {
-      var next = current() === "dark" ? "light" : "dark";
-      root.setAttribute("data-theme", next);
-      try { localStorage.setItem("omsme-theme", next); } catch (e) { /* private browsing */ }
-      paint();
-    });
   }
 
   function load() {
@@ -376,6 +360,8 @@
       renderSheets(data.sheets);
       renderFlags(data.bill);
       renderRates(data.bill);
+      setText($("p-notes"), (data.notes || []).join(" "));
+      show($("p-notes"), (data.notes || []).length > 0);
       show($("p-bill"), true);
       show($("p-problem"), false);
     }).catch(function (err) {
@@ -386,7 +372,6 @@
     });
   }
 
-  wireTheme();
   $("p-print").addEventListener("click", function () { window.print(); });
   load();
 })();

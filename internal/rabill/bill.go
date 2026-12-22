@@ -192,11 +192,16 @@ type Bill struct {
 	Previous   Ledger `json:"previous"`
 	ThisBill   Ledger `json:"thisBill"`
 
-	ContractValue      Money `json:"contractValue"`
-	ProgressPct        Pct   `json:"progressPct"`
-	RetentionHeld      Money `json:"retentionHeld"`
-	RetentionCap       Money `json:"retentionCap"`
-	AdvanceOutstanding Money `json:"advanceOutstanding"`
+	ContractValue Money `json:"contractValue"`
+	ProgressPct   Pct   `json:"progressPct"`
+	RetentionHeld Money `json:"retentionHeld"`
+	RetentionCap  Money `json:"retentionCap"`
+	// RetentionPastHalf is the part of the retention held on work past the
+	// half-way point, and RetentionPastHalfPct the share this bill holds there.
+	// Both are used only by the RetentionUntilHalf rule.
+	RetentionPastHalf    Money `json:"retentionPastHalf"`
+	RetentionPastHalfPct Pct   `json:"retentionPastHalfPct"`
+	AdvanceOutstanding   Money `json:"advanceOutstanding"`
 
 	PaymentDueBy        Date `json:"paymentDueBy"`
 	RetentionReleaseDue Date `json:"retentionReleaseDue"`
@@ -207,6 +212,10 @@ type Bill struct {
 	NetInWords   string `json:"netInWords"`
 	Regulation   string `json:"regulation"`
 	DefaultRates bool   `json:"defaultRates"`
+	// IncomeTaxRule names the Indian rule the tax is deducted under, and
+	// NoIncomeTaxWhy the reason where the client deducts none.
+	IncomeTaxRule  string `json:"incomeTaxRule,omitempty"`
+	NoIncomeTaxWhy string `json:"noIncomeTaxWhy,omitempty"`
 
 	Flags []Flag `json:"flags"`
 }
@@ -242,6 +251,18 @@ type Input struct {
 	// advance, and all retention given back so far.
 	OtherRecoveries   Money
 	RetentionReleased Money
+
+	// RetentionPastHalfPct is the share of this bill's work past the half-way
+	// point that is held back because the work is late or unsatisfactory. Zero
+	// means satisfactory and on schedule. RetentionUntilHalf only.
+	RetentionPastHalfPct Pct
+
+	// AtOldGST is the last certified bill dated before GSTWorksChangeOn, or nil.
+	// Work billed at the old 12% keeps it when the rate becomes 18%.
+	AtOldGST *Bill
+	// EarlierThisYear is the value of work already certified in the Indian tax
+	// year (April to March) this bill falls in.
+	EarlierThisYear Money
 }
 
 // Compute works out one running-account bill.
@@ -291,7 +312,10 @@ func Compute(in Input) (Bill, error) {
 		Terms:      terms,
 		Currency:   terms.Market.Currency(),
 		Symbol:     terms.Market.Symbol(),
-		Regulation: terms.Regulation(),
+		Regulation: terms.Regulation(in.Date),
+
+		IncomeTaxRule:  terms.IncomeTaxLabel(in.Date),
+		NoIncomeTaxWhy: terms.ClientKind.noTaxReason(),
 	}
 	bill.DefaultRates = terms.IsIndicativeDefault()
 
@@ -321,13 +345,19 @@ func Compute(in Input) (Bill, error) {
 	}
 
 	cum := Ledger{ValueOfWork: valueOfWork}
-	cum.SupplyTax = valueOfWork.Of(terms.SupplyTaxPct)
+	cum.SupplyTax = supplyTax(terms, valueOfWork, in.AtOldGST)
 
 	// Retention: a share of the value of work done, held to a ceiling set as a
 	// share of the contract value. Without a contract value there is nothing to
 	// take the ceiling of, so there is no ceiling.
 	cum.RetentionWithheld = valueOfWork.Of(terms.RetentionPct)
-	if terms.RetentionCapPct > 0 && contractValue > 0 {
+	if terms.RetentionRule == RetentionUntilHalf {
+		bill.RetentionPastHalfPct = min(max(in.RetentionPastHalfPct, 0), terms.RetentionPct)
+		if contractValue > 0 {
+			bill.RetentionPastHalf = retentionPastHalf(terms.RetentionPct, bill.RetentionPastHalfPct, valueOfWork, contractValue, in.Previous)
+			cum.RetentionWithheld = min(valueOfWork, halfOf(contractValue)).Of(terms.RetentionPct) + bill.RetentionPastHalf
+		}
+	} else if terms.RetentionCapPct > 0 && contractValue > 0 {
 		bill.RetentionCap = contractValue.Of(terms.RetentionCapPct)
 		if cum.RetentionWithheld > bill.RetentionCap {
 			cum.RetentionWithheld = bill.RetentionCap
@@ -364,6 +394,14 @@ func Compute(in Input) (Bill, error) {
 		}
 	}
 	cum.IncomeTaxTDS = tdsBase.Of(terms.IncomeTaxTDSPct)
+	if bill.NoIncomeTaxWhy != "" && terms.IncomeTaxTDSPct > 0 {
+		// This client deducts nothing from now on. What earlier bills deducted
+		// stays as certified; a flag says so.
+		cum.IncomeTaxTDS = 0
+		if in.Previous != nil {
+			cum.IncomeTaxTDS = in.Previous.Cumulative.IncomeTaxTDS
+		}
+	}
 
 	if terms.SupplyTaxTDSApplies {
 		cum.SupplyTaxTDS = valueOfWork.Of(terms.SupplyTaxTDSPct)
@@ -397,6 +435,8 @@ func Compute(in Input) (Bill, error) {
 	}
 
 	bill.Flags = append(bill.Flags, billFlags(bill, boq, contractValue)...)
+	bill.Flags = append(bill.Flags, retentionFlags(bill, in)...)
+	bill.Flags = append(bill.Flags, taxFlags(bill, in)...)
 	sortFlags(bill.Flags)
 	return bill, nil
 }
@@ -571,6 +611,51 @@ func advanceRecovery(terms Terms, valueOfWork, contractValue Money, final bool) 
 	return recovery
 }
 
+// halfOf is the point of the contract value where Philippine government
+// retention stops.
+func halfOf(contractValue Money) Money { return contractValue.Of(RetentionHalfOfWorksPct) }
+
+// RetentionHeldPastHalf is how much of a certified bill's retention was held on
+// work past the half-way point of the contract value.
+func (b Bill) RetentionHeldPastHalf(contractValue Money) Money {
+	if b.Terms.RetentionRule == RetentionUntilHalf {
+		return b.RetentionPastHalf
+	}
+	counted := min(b.Cumulative.ValueOfWork, halfOf(contractValue)).Of(b.Terms.RetentionPct)
+	return max(b.Cumulative.RetentionWithheld-counted, 0)
+}
+
+// retentionPastHalf works out the retention held on work past the half-way
+// point. Unlike every other figure it cannot come from the cumulative value
+// alone, because each bill is held at its own share: 0% when on schedule, more
+// when late. So it is the previous bill's figure plus this bill's part.
+func retentionPastHalf(full, share Pct, valueOfWork, contractValue Money, previous *Bill) Money {
+	past := func(v Money) Money { return max(v-halfOf(contractValue), 0) }
+
+	var held, before Money
+	if previous != nil {
+		held = previous.RetentionHeldPastHalf(contractValue)
+		before = past(previous.Cumulative.ValueOfWork)
+	}
+	held += (past(valueOfWork) - before).Of(share)
+	return min(max(held, 0), past(valueOfWork).Of(full))
+}
+
+// supplyTax works out the tax charged to date. Work billed while some government
+// work was at 12% GST keeps the tax it was billed with; only work after it is
+// charged at 18%.
+func supplyTax(terms Terms, valueOfWork Money, atOldGST *Bill) Money {
+	if atOldGST == nil || terms.Market != MarketIN ||
+		atOldGST.Terms.SupplyTaxPct != OldGSTGovtWorksPct || terms.SupplyTaxPct != DefaultGSTWorksContractPct {
+		return valueOfWork.Of(terms.SupplyTaxPct)
+	}
+	old := atOldGST.Cumulative
+	if valueOfWork <= old.ValueOfWork {
+		return valueOfWork.Of(OldGSTGovtWorksPct)
+	}
+	return old.SupplyTax + (valueOfWork - old.ValueOfWork).Of(terms.SupplyTaxPct)
+}
+
 // partTotals sub-totals the bill by the sub-heads the items fall under.
 func partTotals(boq BOQ, lines []ItemLine) []PartTotal {
 	contract := make(map[string]Money)
@@ -721,6 +806,120 @@ func billFlags(bill Bill, boq BOQ, contractValue Money) []Flag {
 		}
 	}
 
+	return flags
+}
+
+// retentionFlags says what the half-way rule did to this bill, and names money
+// held under the old default.
+func retentionFlags(bill Bill, in Input) []Flag {
+	if bill.Terms.Market != MarketPH {
+		return nil
+	}
+	terms := bill.Terms
+	pastHalf := bill.ContractValue > 0 && bill.Cumulative.ValueOfWork > halfOf(bill.ContractValue)
+
+	if terms.OnOldRetentionDefault() {
+		if !pastHalf {
+			return nil
+		}
+		return []Flag{{
+			Level: LevelWarn, Code: "retention-old-default",
+			Message: fmt.Sprintf("This bill holds %s of retention on work past the half-way point. On government work no more is held after half the work is done, while the work is satisfactory and on schedule. Check the retention rule in the contract terms.",
+				bill.RetentionHeldPastHalf(bill.ContractValue)),
+		}}
+	}
+	if terms.RetentionRule != RetentionUntilHalf {
+		return nil
+	}
+
+	if bill.ContractValue <= 0 {
+		return []Flag{{
+			Level: LevelCheck, Code: "retention-half-unknown",
+			Message: "There is no contract value, so the tool cannot tell when half the work is done. Retention is held on all of it. Enter the contract value.",
+		}}
+	}
+
+	var flags []Flag
+	if pastHalf {
+		message := "More than half the work is done, so no retention is held on this bill's work past that point. That is right only while the agency finds the work satisfactory and on schedule."
+		if bill.RetentionPastHalfPct > 0 {
+			message = fmt.Sprintf("More than half the work is done. This bill still holds %s%% on work past that point, because the work is marked late or unsatisfactory.", bill.RetentionPastHalfPct)
+		}
+		flags = append(flags, Flag{Level: LevelCheck, Code: "retention-past-half", Message: message})
+	}
+	if pastHalf && bill.RetentionPastHalfPct > 0 && bill.RetentionPastHalfPct < terms.RetentionPct &&
+		!terms.AdvertisedOn.IsZero() && terms.AdvertisedOn.Before(RA12009On) {
+		flags = append(flags, Flag{
+			Level: LevelWarn, Code: "retention-lower-rate",
+			Message: "Only the rules of RA 12009 let the agency lower the retention rate. This project was advertised before 25 February 2025, so RA 9184 applies and the full rate stays.",
+		})
+	}
+	if in.Previous != nil && in.Previous.Terms.RetentionRule != RetentionUntilHalf {
+		held := in.Previous.RetentionHeldPastHalf(bill.ContractValue)
+		if held > 0 && in.RetentionReleased < in.Previous.Cumulative.RetentionReleased+held {
+			flags = append(flags, Flag{
+				Level: LevelWarn, Code: "retention-held-under-old-rule",
+				Message: fmt.Sprintf("Earlier bills held %s of retention on work past the half-way point. It is still held in this bill. If the work was satisfactory and on schedule, claim it back by entering %s in Retention released to date.",
+					held, in.Previous.Cumulative.RetentionReleased+held),
+			})
+		}
+	}
+	return flags
+}
+
+// taxFlags says where the Indian tax on this bill depends on something the tool
+// has not been told, or uses a rate that has ended.
+func taxFlags(bill Bill, in Input) []Flag {
+	terms := bill.Terms
+	if terms.Market != MarketIN {
+		return nil
+	}
+	var flags []Flag
+
+	switch {
+	case terms.IncomeTaxTDSPct == 0:
+	case bill.NoIncomeTaxWhy != "":
+		flags = append(flags, Flag{
+			Level: LevelNote, Code: "no-income-tax",
+			Message: "No income tax is deducted on this bill: " + bill.NoIncomeTaxWhy + ".",
+		})
+		if year := in.EarlierThisYear + bill.ThisBill.ValueOfWork; year > TDSSmallPayerYearINR*100 {
+			flags = append(flags, Flag{
+				Level: LevelWarn, Code: "income-tax-above-50-lakh",
+				Message: fmt.Sprintf("This contract's bills come to %s in this tax year. Above ₹50 lakh in a year even this client has to deduct %s%% (%s), which comes to %s for the year. The tool does not deduct it. Agree the amount with the client and enter it in Other recoveries to date.",
+					year, Pct(TDSSmallPayerPct), IncomeTaxRuleOn(bill.Date).SmallPayer, year.Of(TDSSmallPayerPct)),
+			})
+		}
+		if in.Previous != nil && in.Previous.Cumulative.IncomeTaxTDS > 0 {
+			flags = append(flags, Flag{
+				Level: LevelWarn, Code: "income-tax-deducted-earlier",
+				Message: fmt.Sprintf("Earlier bills deducted %s of income tax and still show it. Ask the client for the TDS certificate (Form 131; Form 16A for tax deducted up to 31 March 2026). If the client never paid the tax to the government, that money is owed to you: set the income-tax rate to 0%% in the contract terms and this bill claims it back.",
+					in.Previous.Cumulative.IncomeTaxTDS),
+			})
+		}
+	default:
+		if terms.ClientKind == "" {
+			flags = append(flags, Flag{
+				Level: LevelWarn, Code: "client-kind-unknown",
+				Message: "Income tax is deducted on this bill, but the contract terms do not say what kind of client this is. An individual or HUF with a small turnover, or one building their own house, does not deduct it.",
+			})
+		}
+		now := bill.ThisBill.ValueOfWork
+		year := in.EarlierThisYear + now
+		if now > 0 && now <= TDS194CSinglePaymentINR*100 && year <= TDS194CAnnualINR*100 {
+			flags = append(flags, Flag{
+				Level: LevelCheck, Code: "income-tax-below-threshold",
+				Message: fmt.Sprintf("This contract's bills come to %s in this tax year (April to March). A client deducts income tax only when one payment is above ₹30,000 or the year's total to the contractor is above ₹1,00,000. Unless other work for this client passes that, the income-tax rate for this bill should be 0%%.", year),
+			})
+		}
+	}
+
+	if terms.SupplyTaxPct > 0 && terms.SupplyTaxPct != DefaultGSTWorksContractPct && (bill.Date.IsZero() || !bill.Date.Before(GSTWorksChangeOn)) {
+		flags = append(flags, Flag{
+			Level: LevelWarn, Code: "gst-rate",
+			Message: fmt.Sprintf("This bill charges %s%% GST. Since 22 September 2025 a works contract is 18%%, for government and private clients. The 1%% and 5%% rates are only for a promoter selling homes, not for the contractor.", terms.SupplyTaxPct),
+		})
+	}
 	return flags
 }
 

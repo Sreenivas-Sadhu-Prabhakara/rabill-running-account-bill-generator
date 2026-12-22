@@ -53,6 +53,9 @@ type draft struct {
 	Note              string       `json:"note"`
 	OtherRecoveries   rabill.Money `json:"otherRecoveries"`
 	RetentionReleased rabill.Money `json:"retentionReleased"`
+	// RetentionPastHalfPct is held on work past the half-way point because the
+	// work is late or unsatisfactory: Philippine government contracts only.
+	RetentionPastHalfPct rabill.Pct `json:"retentionPastHalfPct"`
 }
 
 // fileData is the whole contents of the data file.
@@ -265,6 +268,99 @@ func (d fileData) openBill() (rabill.Bill, error) {
 		Terms:             d.Terms,
 		OtherRecoveries:   d.Draft.OtherRecoveries,
 		RetentionReleased: d.Draft.RetentionReleased,
+
+		RetentionPastHalfPct: d.Draft.RetentionPastHalfPct,
+		AtOldGST:             d.lastBillAtOldGST(),
+		EarlierThisYear:      d.certifiedInTaxYear(d.Draft.Date),
+	})
+}
+
+// lastBillAtOldGST is the last certified bill dated before the GST change of 22
+// September 2025, or nil.
+func (d fileData) lastBillAtOldGST() *rabill.Bill {
+	for i := len(d.Bills) - 1; i >= 0; i-- {
+		if on := d.Bills[i].Date; !on.IsZero() && on.Before(rabill.GSTWorksChangeOn) {
+			return &d.Bills[i]
+		}
+	}
+	return nil
+}
+
+// certifiedInTaxYear adds up the work certified in the Indian tax year, April
+// to March, that a day falls in.
+func (d fileData) certifiedInTaxYear(day rabill.Date) rabill.Money {
+	var total rabill.Money
+	for _, bill := range d.Bills {
+		if !bill.Date.IsZero() && bill.Date.AddMonths(-3).Y == day.AddMonths(-3).Y {
+			total += bill.ThisBill.ValueOfWork
+		}
+	}
+	return total
+}
+
+// termNotice is a figure saved in the contract terms that is out of date. The
+// saved figure stays in use until the user takes the new one.
+type termNotice struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Take    string `json:"take"`           // the button that takes the new figure
+	Keep    string `json:"keep,omitempty"` // the button that confirms the saved one
+}
+
+// The figures a notice can be about.
+const (
+	noticeRetentionPH = "ph-retention"
+	noticeGSTRate     = "in-gst-rate"
+)
+
+// termNotices lists the saved figures that are out of date for the open bill.
+func (d fileData) termNotices() []termNotice {
+	out := []termNotice{}
+	if d.closed() {
+		return out
+	}
+	if d.Terms.OnOldRetentionDefault() {
+		message := "This contract still holds 10% of every payment up to 10% of the contract price. This tool filled that in until 22 December 2026, and it was never the rule for government work. " +
+			"There, 10% is held only until half the work is done, then nothing more while the work is satisfactory and on schedule, so about 5% in all. A private contract follows its own terms."
+		if last := d.lastBill(); last != nil {
+			if held := last.RetentionHeldPastHalf(d.contractValue()); held > 0 {
+				message += fmt.Sprintf(" The certified bills hold %s%s on work past the half-way point. They stay as certified, and the open bill tells you how to claim that back.", d.Terms.Market.Symbol(), held)
+			}
+		}
+		out = append(out, termNotice{Code: noticeRetentionPH, Message: message,
+			Take: "Use the government rule", Keep: "Keep it: my contract says 10%"})
+	}
+	if d.Terms.GSTRateEnded(d.Draft.Date) {
+		out = append(out, termNotice{Code: noticeGSTRate,
+			Message: "This contract still charges 12% GST. That rate, for some government work, ended on 21 September 2025. A works contract is 18% from 22 September 2025. " +
+				"If you change it, bills dated before that day keep the 12% they were certified with. Any bill dated later at 12% is caught up to 18% in the open bill.",
+			Take: "Use 18% GST"})
+	}
+	return out
+}
+
+// answerNotice takes the new figure a notice offers, or confirms the saved one.
+// It changes that figure and nothing else, and no certified bill.
+func (s *store) answerNotice(code string, take bool) error {
+	return s.change(func(d *fileData) error {
+		for _, n := range d.termNotices() {
+			if n.Code != code {
+				continue
+			}
+			switch {
+			case code == noticeRetentionPH && take:
+				d.Terms.RetentionRule = rabill.RetentionUntilHalf
+				d.Terms.RetentionCapPct = 0
+			case code == noticeRetentionPH:
+				d.Terms.RetentionRule = rabill.RetentionToCeiling
+			case code == noticeGSTRate && take:
+				d.Terms.SupplyTaxPct = rabill.DefaultGSTWorksContractPct
+			default:
+				return errors.New("there is no saved figure to keep here")
+			}
+			return nil
+		}
+		return errors.New("that figure is no longer out of date")
 	})
 }
 
@@ -309,6 +405,9 @@ func (s *store) putDraft(next draft) (draft, error) {
 	}
 	if next.RetentionReleased < 0 {
 		return next, errors.New("retention released cannot be below zero")
+	}
+	if next.RetentionPastHalfPct < 0 || next.RetentionPastHalfPct > rabill.PctFromPercent(100) {
+		return next, errors.New("retention past the half-way point must be between 0% and 100%")
 	}
 	next.Note = strings.TrimSpace(next.Note)
 	err := s.change(func(d *fileData) error {
@@ -554,6 +653,8 @@ func (s *store) reopen() (int, error) {
 			Note:              last.Note,
 			OtherRecoveries:   last.Cumulative.OtherRecoveries,
 			RetentionReleased: last.Cumulative.RetentionReleased,
+
+			RetentionPastHalfPct: last.RetentionPastHalfPct,
 		}
 		return nil
 	})

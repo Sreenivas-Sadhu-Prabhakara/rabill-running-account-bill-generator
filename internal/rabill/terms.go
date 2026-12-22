@@ -3,6 +3,7 @@ package rabill
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // The figures below are the whole of this tool's opinion about money. Every one
@@ -24,13 +25,24 @@ const (
 	// India: 5% of the value of work done, held to a ceiling of 5% of the
 	// contract value, is the common CPWD-style term; 10% appears too.
 	//
-	// Philippines: the Revised IRR of Republic Act 9184, section 62.1, provides
-	// for retention money of 10% of every progress payment, building up to 10%
-	// of the total contract price, on government infrastructure contracts.
+	// Philippines, government infrastructure: 10% of every progress payment
+	// until half the value of the works is done. After that nothing more while
+	// the work is satisfactory and on schedule; otherwise 10% goes on, which
+	// the agency may lower to 5% under RA 12009 only.
+	//   RA 12009 IRR s.71.2.8, projects advertised from 25 February 2025:
+	//   https://dbm.gov.ph/wp-content/uploads/Issuances/2025/GPPB-Resolution/IRR-RA-12009-Annex-A.pdf
+	//   RA 9184 2016 Revised IRR, Annex "E" s.6, projects advertised earlier:
+	//   https://www.gppb.gov.ph/wp-content/uploads/2023/07/Updated-2016-Revised-IRR-of-RA-No.-9184-as-of-03-July-2023.pdf
 	DefaultRetentionPctIN    = 500  // 5.00%
 	DefaultRetentionCapPctIN = 500  // ceiling: 5.00% of the contract value
 	DefaultRetentionPctPH    = 1000 // 10.00%
-	DefaultRetentionCapPctPH = 1000 // ceiling: 10.00% of the contract value
+	RetentionHalfOfWorksPct  = 5000 // the point where retention stops: 50.00%
+	RetentionLoweredPctPH    = 500  // 5.00%, the lower rate RA 12009 allows
+
+	// OldRetentionCapPctPH is the ceiling this tool shipped with until 22
+	// December 2026. No rule ever set it. It is kept only to recognise a
+	// contract saved on that default.
+	OldRetentionCapPctPH = 1000 // 10.00% of the contract value
 
 	// DefaultDefectLiabilityMonths is how long after the final bill the balance
 	// of retention is held. Twelve months from completion or from taking over
@@ -47,9 +59,10 @@ const (
 	// recovered out of the running-account bills.
 	//
 	// India: 10% of the contract value is a common term.
-	// Philippines: section 88.2.1 of the Revised IRR of RA 9184 allows an
-	// advance payment of up to 15% of the total contract price, recouped by
-	// deduction from the progress payments.
+	// Philippines, government infrastructure: up to 15% of the total contract
+	// price, in one sum or at most two instalments, recouped by deduction from
+	// the progress payments. RA 12009 IRR s.71.2.5; before it, RA 9184 Annex
+	// "E" s.4. The figure is the same in both.
 	DefaultAdvancePctIN = 1000 // 10.00% of the contract value
 	DefaultAdvancePctPH = 1500 // 15.00% of the contract price
 
@@ -63,27 +76,47 @@ const (
 	DefaultAdvanceRecoveryEndPct   = 9000 // completes at 90% progress
 
 	// --- Income-tax deduction at source -------------------------------------
-	// India: section 194C of the Income-tax Act, 1961 requires tax to be
-	// deducted from payments to a contractor at 1% where the payee is an
-	// individual or a Hindu undivided family and 2% otherwise. Section 206AA
-	// raises it to 20% where the payee has furnished no PAN. The thresholds in
-	// section 194C(5) are a single payment above Rs 30,000 or Rs 1,00,000 in
-	// aggregate during the financial year.
+	// India: tax is deducted from payments to a contractor at 1% where the
+	// contractor is an individual or a Hindu undivided family and 2% otherwise,
+	// or 20% where the contractor has given no valid PAN. It applies when a
+	// single sum is above Rs 30,000 or the tax year's total above Rs 1,00,000.
+	// Act and section change on 1 April 2026 (see IncomeTaxRuleOn); the figures
+	// do not. Sources:
+	//   https://www.aubsp.com/income-tax-act-2025-section-393
+	//   https://www.aubsp.com/income-tax-act-2025-section-397
+	//   https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/tds-compliance
 	TDS194CIndividualHUFPct = 100  // 1.00%
 	TDS194COtherPct         = 200  // 2.00%
 	TDS206AANoPANPct        = 2000 // 20.00%
 	TDS194CSinglePaymentINR = 30000
 	TDS194CAnnualINR        = 100000
 
+	// Who deducts: a company, firm, government body and the like always. An
+	// individual or HUF only where last year's turnover was above these figures,
+	// and never on work that is purely personal.
+	TDSPayerBusinessINR   = 10000000 // Rs 1 crore, business
+	TDSPayerProfessionINR = 5000000  // Rs 50 lakh, profession
+
+	// The individual or HUF that rule leaves out still deducts 2% once it pays a
+	// contractor more than Rs 50 lakh in a tax year, personal work included:
+	// s.393(1) Table Sl. No. 6(ii), s.194M of the 1961 Act before April 2026.
+	TDSSmallPayerPct     = 200     // 2.00%
+	TDSSmallPayerYearINR = 5000000 // Rs 50 lakh to one contractor
+
 	// Philippines: expanded withholding tax on income payments to contractors
 	// is 2% under Revenue Regulations 2-98 as amended, withheld by the payor.
 	EWTContractorPctPH = 200 // 2.00%
 
 	// --- Tax on the supply itself -------------------------------------------
-	// India: a works contract is a supply of service. The rate most commonly
-	// charged to a non-government client is 18% GST; concessional rates apply
-	// to some government and affordable-housing work.
+	// India: a works contract is a supply of service at 18% GST, for a
+	// government or a private client, main contractor or sub-contractor. The 12%
+	// rate that some government work had ended on 21 September 2025
+	// (GSTWorksChangeOn). The 1% and 5% rates are for a promoter selling homes;
+	// a contractor billing that promoter still charges 18%.
+	//   Notification 15/2025-Central Tax (Rate), 17 September 2025:
+	//   https://accounts.iith.ac.in/pdf/GST/15-2025-CTR-eng1758171762.pdf
 	DefaultGSTWorksContractPct = 1800 // 18.00%
+	OldGSTGovtWorksPct         = 1200 // 12.00%, some government work, to 21 September 2025
 
 	// India: section 51 of the CGST Act, 2017 requires a specified deductor —
 	// a government department, a local authority and the other persons
@@ -103,15 +136,82 @@ const (
 	// --- Contract administration --------------------------------------------
 	// DefaultVariationLimitPct is how far the measured quantity of an item may
 	// run past its contract quantity before the excess needs a written
-	// deviation or variation order. Ten per cent of the contract amount is the
-	// limit in section 162.1 of the Revised IRR of RA 9184, and a similar
-	// figure appears in CPWD-style deviation clauses.
+	// deviation or variation order. On Philippine government work additive
+	// variation orders may come to 10% of the original contract price in total,
+	// or up to 20% in exceptional urgent cases the head of the agency allows:
+	// RA 12009 IRR s.71.2.1; before it, RA 9184 Annex "E" s.1. A similar figure
+	// appears in CPWD-style deviation clauses.
 	DefaultVariationLimitPct = 1000 // 10.00%
 
 	// DefaultPaymentDays is how long after certification the contract allows
 	// for payment of a running-account bill.
 	DefaultPaymentDays = 30
 )
+
+// The first day of each new rule. The day before is the last day of the old one.
+var (
+	// IncomeTaxAct2025On: the Income-tax Act, 2025 applies where the earlier of
+	// credit and payment falls on or after this day.
+	IncomeTaxAct2025On = NewDate(2026, time.April, 1)
+	// GSTWorksChangeOn: 18% on every works contract.
+	GSTWorksChangeOn = NewDate(2025, time.September, 22)
+	// RA12009On: projects advertised from this day follow RA 12009 and its IRR.
+	//   GPPB Circular 01-2025, items 3.1 and 5.1:
+	//   https://www.gppb.gov.ph/wp-content/uploads/2025/10/GPPB-Resolution-No.-05-2025.pdf
+	RA12009On = NewDate(2025, time.February, 25)
+)
+
+// IncomeTaxRule names the Indian rule on tax deducted from a contractor.
+type IncomeTaxRule struct {
+	Act            string `json:"act"`
+	Section        string `json:"section"`
+	NoPANSection   string `json:"noPanSection"`
+	IndividualCode string `json:"individualCode"`
+	OtherCode      string `json:"otherCode"`
+	SmallPayer     string `json:"smallPayer"`
+	Return         string `json:"return"`
+	Certificate    string `json:"certificate"`
+}
+
+// IncomeTaxRuleOn is the rule for tax deducted on a day. No day given means the
+// rule in force now.
+func IncomeTaxRuleOn(d Date) IncomeTaxRule {
+	if !d.IsZero() && d.Before(IncomeTaxAct2025On) {
+		return IncomeTaxRule{
+			Act: "Income-tax Act, 1961", Section: "s.194C", NoPANSection: "s.206AA", SmallPayer: "s.194M",
+			Return: "Form 26Q", Certificate: "Form 16A",
+		}
+	}
+	return IncomeTaxRule{
+		Act: "Income-tax Act, 2025", Section: "s.393(1) Table Sl. No. 6(i)", NoPANSection: "s.397(2)",
+		IndividualCode: "1023", OtherCode: "1024", SmallPayer: "s.393(1) Table Sl. No. 6(ii)",
+		Return: "Form 140", Certificate: "Form 131",
+	}
+}
+
+// ProcurementRule names the Philippine procurement rules a government contract
+// answers to, each as a full citation.
+type ProcurementRule struct {
+	Retention string `json:"retention"`
+	Advance   string `json:"advance"`
+	Variation string `json:"variation"`
+}
+
+// ProcurementRuleFor is the rule for a project advertised on a day. With no day
+// given it names both, because the day decides which one applies.
+func ProcurementRuleFor(advertised Date) ProcurementRule {
+	cite := func(now, old string) string {
+		now, old = "RA 12009 IRR s."+now, "RA 9184 2016 Revised IRR, Annex E s."+old
+		switch {
+		case advertised.IsZero():
+			return now + ", or " + old + " if advertised before 25 February 2025"
+		case advertised.Before(RA12009On):
+			return old
+		}
+		return now
+	}
+	return ProcurementRule{Retention: cite("71.2.8", "6"), Advance: cite("71.2.5", "4"), Variation: cite("71.2.1", "1")}
+}
 
 // Market is the country whose defaults and named regulations a contract is read
 // against.
@@ -152,6 +252,42 @@ const (
 	RecoveryProRata RecoveryMethod = "pro-rata"
 )
 
+// RetentionRule is when retention stops being held.
+type RetentionRule string
+
+// The two retention rules a contract may use. An empty rule is a contract saved
+// before 22 December 2026: it is worked out as RetentionToCeiling.
+const (
+	// RetentionToCeiling holds a share of the work until it reaches a ceiling.
+	RetentionToCeiling RetentionRule = "to-ceiling"
+	// RetentionUntilHalf holds a share until half the work is done, then only
+	// while the work is late or unsatisfactory: Philippine government work.
+	RetentionUntilHalf RetentionRule = "until-half"
+)
+
+// ClientKind says whether the client has to deduct income tax in India.
+type ClientKind string
+
+// The kinds of client. An empty kind means nobody has said yet.
+const (
+	ClientEntity         ClientKind = "entity"
+	ClientIndividualOver ClientKind = "individual-over-limit"
+	ClientIndividualLow  ClientKind = "individual-below-limit"
+	ClientPersonalWork   ClientKind = "personal-work"
+)
+
+// noTaxReason says why a client does not deduct income tax, or nothing where it
+// does.
+func (k ClientKind) noTaxReason() string {
+	switch k {
+	case ClientIndividualLow:
+		return "the client is an individual or HUF whose turnover last year was not above ₹1 crore (business) or ₹50 lakh (profession)"
+	case ClientPersonalWork:
+		return "the client is an individual or HUF and the work is personal, such as their own house"
+	}
+	return ""
+}
+
 // TDSBase is the figure income-tax deduction at source is worked out on.
 type TDSBase string
 
@@ -178,9 +314,16 @@ type Terms struct {
 	// the total of the bill of quantities stands in for it.
 	ContractValue Money `json:"contractValue"`
 
-	RetentionPct          Pct `json:"retentionPct"`
-	RetentionCapPct       Pct `json:"retentionCapPct"`
-	DefectLiabilityMonths int `json:"defectLiabilityMonths"`
+	// AdvertisedOn is when a Philippine government project was advertised, which
+	// decides whether RA 12009 or RA 9184 applies.
+	AdvertisedOn Date `json:"advertisedOn"`
+	// ClientKind decides whether an Indian client deducts income tax at all.
+	ClientKind ClientKind `json:"clientKind"`
+
+	RetentionRule         RetentionRule `json:"retentionRule"`
+	RetentionPct          Pct           `json:"retentionPct"`
+	RetentionCapPct       Pct           `json:"retentionCapPct"`
+	DefectLiabilityMonths int           `json:"defectLiabilityMonths"`
 
 	AdvancePaid             Money          `json:"advancePaid"`
 	RecoveryMethod          RecoveryMethod `json:"recoveryMethod"`
@@ -193,8 +336,8 @@ type Terms struct {
 	// the contractor is not registered.
 	SupplyTaxPct Pct `json:"supplyTaxPct"`
 
-	// IncomeTaxTDSPct is the income-tax deduction the client makes: section
-	// 194C in India, expanded withholding tax in the Philippines.
+	// IncomeTaxTDSPct is the income-tax deduction the client makes: contractor
+	// TDS in India, expanded withholding tax in the Philippines.
 	IncomeTaxTDSPct Pct     `json:"incomeTaxTdsPct"`
 	IncomeTaxTDSOn  TDSBase `json:"incomeTaxTdsOn"`
 
@@ -226,7 +369,7 @@ func DefaultTerms(m Market) Terms {
 	switch m {
 	case MarketPH:
 		t.RetentionPct = DefaultRetentionPctPH
-		t.RetentionCapPct = DefaultRetentionCapPctPH
+		t.RetentionRule = RetentionUntilHalf
 		t.SupplyTaxPct = DefaultVATPctPH
 		t.IncomeTaxTDSPct = EWTContractorPctPH
 		t.SupplyTaxTDSPct = WithholdingVATGovtPctPH
@@ -249,7 +392,27 @@ func (t Terms) IsIndicativeDefault() bool {
 	d.ContractValue = t.ContractValue
 	d.AdvancePaid = t.AdvancePaid
 	d.SupplyTaxTDSApplies = t.SupplyTaxTDSApplies
+	d.AdvertisedOn = t.AdvertisedOn
+	d.ClientKind = t.ClientKind
+	if t.OnOldRetentionDefault() {
+		// Saved on the old shipped figures: still figures nobody has checked.
+		d.RetentionRule, d.RetentionCapPct = t.RetentionRule, t.RetentionCapPct
+	}
 	return t.Normalise() == d.Normalise()
+}
+
+// OnOldRetentionDefault reports whether these are Philippine terms still on the
+// retention this tool shipped with until 22 December 2026, which nobody has
+// confirmed: 10% of every payment up to 10% of the contract price.
+func (t Terms) OnOldRetentionDefault() bool {
+	return t.Market == MarketPH && t.RetentionRule == "" &&
+		t.RetentionPct == DefaultRetentionPctPH && t.RetentionCapPct == OldRetentionCapPctPH
+}
+
+// GSTRateEnded reports whether the GST rate in these terms is the 12% that
+// ended before a bill of this date. No day given means now.
+func (t Terms) GSTRateEnded(d Date) bool {
+	return t.Market == MarketIN && t.SupplyTaxPct == OldGSTGovtWorksPct && (d.IsZero() || !d.Before(GSTWorksChangeOn))
 }
 
 // Normalise fills in anything missing and squares away values that make no
@@ -260,6 +423,19 @@ func (t Terms) Normalise() Terms {
 	}
 	if t.RecoveryMethod != RecoveryProRata {
 		t.RecoveryMethod = RecoveryPercentOfBill
+	}
+	if t.RetentionRule != RetentionUntilHalf && t.RetentionRule != RetentionToCeiling {
+		t.RetentionRule = ""
+	}
+	switch t.ClientKind {
+	case ClientEntity, ClientIndividualOver, ClientIndividualLow, ClientPersonalWork:
+	default:
+		t.ClientKind = ""
+	}
+	if t.Market == MarketPH {
+		t.ClientKind = ""
+	} else {
+		t.RetentionRule, t.AdvertisedOn = "", Date{}
 	}
 	if t.IncomeTaxTDSOn != TDSOnValueLessAdvanceRecovery {
 		t.IncomeTaxTDSOn = TDSOnValueOfWork
@@ -333,11 +509,69 @@ func (t Terms) Validate() error {
 	return fmt.Errorf("%s", strings.Join(problems, "\n"))
 }
 
-// Regulation names the rules the deductions in these terms answer to, for the
-// footnote a printed bill carries.
-func (t Terms) Regulation() string {
+// IncomeTaxLabel names the Indian rule and payment code for tax deducted on a
+// day, the way the client's accounts office needs it. It is empty for the
+// Philippines.
+func (t Terms) IncomeTaxLabel(d Date) string {
 	if t.Market == MarketPH {
-		return "RA 9184 Revised IRR (retention, advance payment) · BIR RR 2-98 as amended (2% EWT) · NIRC s.108 and s.114(C) (VAT)"
+		return ""
 	}
-	return "Income-tax Act s.194C (TDS) · CGST Act s.51 (GST TDS) · contract retention and defect-liability clauses"
+	rule := IncomeTaxRuleOn(d)
+	label := rule.Act + ", " + rule.Section
+	if t.ClientKind.noTaxReason() != "" {
+		return label
+	}
+	if rule.OtherCode != "" {
+		switch t.IncomeTaxTDSPct {
+		case TDS194CIndividualHUFPct:
+			label += ", payment code " + rule.IndividualCode
+		case TDS194COtherPct:
+			label += ", payment code " + rule.OtherCode
+		default:
+			label += ", payment code " + rule.IndividualCode + " (contractor an individual or HUF) or " + rule.OtherCode + " (any other)"
+		}
+	}
+	if t.IncomeTaxTDSPct == TDS206AANoPANPct {
+		label += ", with " + rule.NoPANSection + " for no valid PAN"
+	}
+	return label
+}
+
+// Regulation names the rules the deductions in these terms answer to on a bill
+// of a given date, for the footnote a printed bill carries.
+func (t Terms) Regulation(d Date) string {
+	if t.Market == MarketPH {
+		rule := ProcurementRuleFor(t.AdvertisedOn)
+		retention := "retention: the contract's own clause"
+		if t.RetentionRule == RetentionUntilHalf {
+			retention = "retention: " + rule.Retention
+		}
+		return retention + " · advance payment on a government contract: " + rule.Advance +
+			" · BIR RR 2-98 as amended (2% EWT) · NIRC s.108 and s.114(C) (VAT)"
+	}
+	tds := t.IncomeTaxLabel(d) + " (TDS)"
+	if !d.IsZero() && d.Before(IncomeTaxAct2025On) {
+		tds += "; if both credit and payment come on or after 1 April 2026, " + IncomeTaxRuleOn(Date{}).Section + " of the Income-tax Act, 2025 instead"
+	}
+	return tds + " · CGST Act s.51 (GST TDS) · contract retention and defect-liability clauses"
+}
+
+// CitationNotes says where a certified bill names a rule that did not apply on
+// its date. A certified bill is never rewritten; this is shown beside it on
+// screen.
+func (b Bill) CitationNotes() []string {
+	var notes []string
+	if b.Terms.Market == MarketPH {
+		if strings.HasPrefix(b.Regulation, "RA 9184 Revised IRR (retention") {
+			rule := ProcurementRuleFor(Date{})
+			notes = append(notes, "This bill was certified with an old footnote. The rules for a government contract are "+
+				rule.Retention+" for retention, and "+rule.Advance+" for the advance payment.")
+		}
+		return notes
+	}
+	if b.IncomeTaxRule == "" && b.Terms.IncomeTaxTDSPct > 0 && !b.Date.Before(IncomeTaxAct2025On) {
+		notes = append(notes, "This bill was certified naming section 194C, which ended on 31 March 2026. For a bill of this date the client uses "+
+			b.Terms.IncomeTaxLabel(b.Date)+". The amounts are not affected.")
+	}
+	return notes
 }

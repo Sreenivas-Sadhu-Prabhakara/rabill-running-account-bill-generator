@@ -4,7 +4,8 @@ A free, offline, single-binary tool for civil contractors in **India** and the *
 It keeps a contract's bill of quantities and measurement book, prepares each running-account
 bill as the work done to date less everything certified in the bill before it, applies
 retention, mobilisation-advance recovery and tax deducted at source, and produces a printable
-bill for the contractor to submit themselves.
+bill for the contractor to submit themselves. It is part of
+[Open MSME](https://sreenivas-sadhu-prabhakara.github.io/openmsme/).
 
 Explainer site: <https://sreenivas-sadhu-prabhakara.github.io/rabill-running-account-bill-generator/>
 
@@ -55,34 +56,48 @@ accounting system and no internet connection.
 The *arithmetic* of a running account is a contract convention and is the same in both
 markets. What the law sets is the **deductions**.
 
-**India**
+These rules were checked on 22 December 2026. Where a rule changed, the tool keeps both and picks
+by the date in the second column.
 
-- **Income-tax Act, 1961, s.194C** — tax deducted from payments to a contractor at **1%**
-  where the payee is an individual or a Hindu undivided family and **2%** otherwise; **s.206AA**
-  raises it to **20%** with no PAN. The s.194C(5) thresholds are a single payment above
-  **₹30,000** or **₹1,00,000** in aggregate in a financial year.
+| Rule | Which date decides | What the tool does | Source |
+| --- | --- | --- | --- |
+| **India, contractor TDS**: Income-tax Act 2025, s.393(1) Table Sl. No. 6(i), payment codes 1023 and 1024 | Credit or payment, whichever is earlier, from **1 April 2026**. The tool uses the bill date. | **1%** if the contractor is an individual or HUF, **2%** otherwise, **20%** with no valid PAN (s.397(2)). Only above **₹30,000** in one payment or **₹1,00,000** in a tax year. Return: Form 140. Certificate: Form 131. | [s.393](https://www.aubsp.com/income-tax-act-2025-section-393), [s.397](https://www.aubsp.com/income-tax-act-2025-section-397), [Income Tax Department](https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/tds-compliance) |
+| **India, contractor TDS**: Income-tax Act 1961, s.194C and s.206AA | Up to **31 March 2026** | The same rates and limits. Return: Form 26Q. Certificate: Form 16A. | as above |
+| **India, who deducts** | The client's turnover in the year before | Companies, firms and government bodies always deduct. An individual or HUF deducts only above **₹1 crore** (business) or **₹50 lakh** (profession), and not on personal work. | [s.393](https://www.aubsp.com/income-tax-act-2025-section-393), [taxgst.in](https://taxgst.in/tds-on-contractors-section-194c-rate-threshold/) |
+| **India, any other individual or HUF client**: s.393(1) Table Sl. No. 6(ii); s.194M before April 2026 | As for contractor TDS | Deducts **2%**, personal work included, once it pays you more than **₹50 lakh** in a tax year. The tool warns and shows the amount; you enter it as another recovery. | as above |
+| **India, GST on works contracts**: Notification 11/2017-CT(Rate) serial 3, amended by 15/2025 | Bill date, from **22 September 2025** | **18%** for government and private clients, main contractor and sub-contractor. The 12% rate for some government work ended on 21 September 2025. 1% and 5% are for promoters selling homes, not their contractor. | [Notification 15/2025](https://accounts.iith.ac.in/pdf/GST/15-2025-CTR-eng1758171762.pdf) |
+| **Philippines, retention**: RA 12009 IRR s.71.2.8 | Project advertised from **25 February 2025** | **10%** of each payment until **half** the works are done. Then nothing more while the work is satisfactory and on schedule. Otherwise 10%, which the agency may lower to **5%**. Released on final acceptance. | [IRR of RA 12009](https://dbm.gov.ph/wp-content/uploads/Issuances/2025/GPPB-Resolution/IRR-RA-12009-Annex-A.pdf), [GPPB Circular 01-2025](https://www.gppb.gov.ph/wp-content/uploads/2025/10/GPPB-Resolution-No.-05-2025.pdf) for the date |
+| **Philippines, retention**: RA 9184 2016 Revised IRR, Annex E s.6 | Project advertised up to **24 February 2025** | The same, without the 5% option. | [IRR of RA 9184, July 2023](https://www.gppb.gov.ph/wp-content/uploads/2023/07/Updated-2016-Revised-IRR-of-RA-No.-9184-as-of-03-July-2023.pdf) |
+| **Philippines, advance payment**: RA 12009 IRR s.71.2.5, or RA 9184 Annex E s.4 | Advertisement date, as above | Up to **15%** of the contract price, in one sum or two instalments. | as above |
+| **Philippines, variation orders**: RA 12009 IRR s.71.2.1, or RA 9184 Annex E s.1 | Advertisement date, as above | Additive orders up to **10%** of the original price in total, or up to **20%** in exceptional urgent cases the head of the agency allows. | as above |
+
+These were not part of the December 2026 check:
+
 - **CGST Act, 2017, s.51** — a specified deductor (a government department, a local authority
   and the other notified persons) deducts **2%** (1% CGST + 1% SGST, or 2% IGST) on a contract
   whose total value exceeds **₹2,50,000**, on the value of the supply excluding the GST on it.
-- A works contract is a supply of service; **18% GST** is the rate most commonly charged to a
-  non-government client, with concessional rates for some government and affordable-housing work.
-- **Retention and defect liability** are contract terms. A CPWD-style agreement commonly
+- **India, retention and defect liability** are contract terms. A CPWD-style agreement commonly
   withholds **5%** of the value of work done to a ceiling of **5%** of the contract value,
   released after a **12-month** defect-liability period. A **mobilisation advance** of about
   **10%** of the contract value is recovered out of the bills.
-
-**Philippines**
-
-- **Revised IRR of RA 9184, s.62.1** — **retention money of 10%** of every progress payment,
-  building up to **10% of the total contract price**, on government infrastructure contracts.
-- **Revised IRR of RA 9184, s.88.2.1** — **advance payment of up to 15%** of the total contract
-  price, recouped by deduction from the progress payments.
-- **Revised IRR of RA 9184, s.162.1** — a variation order is limited to **10%** of the original
-  contract cost.
 - **BIR Revenue Regulations 2-98 as amended** — **2% expanded withholding tax** on income
   payments to contractors.
 - **NIRC s.108** — **12% VAT** on the sale of services; **s.114(C)** — a government payor
   withholds a further **5%** as creditable withholding VAT.
+
+### If you used this tool before 22 December 2026
+
+Certified bills are not changed. A contract saved with one of these figures keeps it, and the tool
+shows a notice with a button that takes the new one:
+
+- **Philippines, retention of 10% up to 10% of the contract price.** This was the tool's own
+  default and was never the rule for government work, under either law.
+- **India, 12% GST** on a bill dated from 22 September 2025. After the change, bills dated before
+  that day keep the 12% they were certified with.
+
+For an Indian contract, answer **Who is the client?** under **Contract terms**. Until you do, tax is
+still deducted and the bill carries a warning. A reprinted bill that names a section which did not
+apply on its date gets a note on screen, not on paper.
 
 Every one of those figures is a **named constant in one place** — a single block in
 `internal/rabill/terms.go` — and every one is editable under **Contract terms** in the
@@ -150,8 +165,12 @@ filing.
 - Every deduction rate is an **indicative default** until you change it. The contract agreement
   governs.
 - It computes no price escalation, no secured advance on materials at site, no interest, no
-  liquidated damages and no labour cess. It does not decide place of supply, applies no s.194C
-  or s.51 threshold of its own, and issues no certificate of deduction.
+  liquidated damages and no labour cess. It does not decide place of supply and issues no
+  certificate of deduction. It warns when a bill looks below the contractor TDS limits, but it
+  cannot see what else the client pays you, so it does not drop the tax by itself. It applies no
+  s.51 threshold.
+- Half the work is judged as the value of work against the contract value you enter. On a
+  government contract the agency decides when half is done, and whether the work is on schedule.
 - Amounts are held as whole paise or centavos, quantities as whole thousandths and rates as
   whole hundredths of a percent, with every multiplication on a 128-bit intermediate. There is
   no floating point in the arithmetic. That removes rounding drift; it does not remove the need
