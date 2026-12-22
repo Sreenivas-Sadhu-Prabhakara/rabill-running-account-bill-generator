@@ -272,14 +272,22 @@
     });
   }
 
+  // Advice to the contractor about this tool's own settings. The client gets the
+  // printed bill, so these stay on screen.
+  var OWN_ADVICE = ["client-kind-unknown", "income-tax-below-threshold", "income-tax-above-50-lakh",
+    "income-tax-deducted-earlier", "income-tax-claimed-back", "gst-rate", "gst-raised-on-old-work", "no-deviation-limit",
+    "retention-old-default", "retention-held-under-old-rule", "retention-half-unknown", "retention-lower-rate"];
+
   function renderFlags(bill) {
     var list = $("p-flags");
     clear(list);
     var flags = (bill.flags || []).filter(function (f) { return f.level !== "note"; });
     show($("p-flags-section"), flags.length > 0);
+    $("p-flags-section").classList.toggle("screen-only", flags.every(function (f) { return OWN_ADVICE.indexOf(f.code) >= 0; }));
     flags.forEach(function (f) {
       var li = document.createElement("li");
       li.appendChild(document.createTextNode(f.message));
+      if (OWN_ADVICE.indexOf(f.code) >= 0) { li.className = "screen-only"; }
       list.appendChild(li);
     });
   }

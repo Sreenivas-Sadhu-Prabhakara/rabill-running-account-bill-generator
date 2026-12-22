@@ -271,6 +271,7 @@ func (d fileData) openBill() (rabill.Bill, error) {
 
 		RetentionPastHalfPct: d.Draft.RetentionPastHalfPct,
 		AtOldGST:             d.lastBillAtOldGST(),
+		BeforeHalfRule:       d.lastBillBeforeHalfRule(),
 		EarlierThisYear:      d.certifiedInTaxYear(d.Draft.Date),
 	})
 }
@@ -280,6 +281,17 @@ func (d fileData) openBill() (rabill.Bill, error) {
 func (d fileData) lastBillAtOldGST() *rabill.Bill {
 	for i := len(d.Bills) - 1; i >= 0; i-- {
 		if on := d.Bills[i].Date; !on.IsZero() && on.Before(rabill.GSTWorksChangeOn) {
+			return &d.Bills[i]
+		}
+	}
+	return nil
+}
+
+// lastBillBeforeHalfRule is the last certified bill that did not stop retention
+// at half the work, or nil.
+func (d fileData) lastBillBeforeHalfRule() *rabill.Bill {
+	for i := len(d.Bills) - 1; i >= 0; i-- {
+		if d.Bills[i].Terms.RetentionRule != rabill.RetentionUntilHalf {
 			return &d.Bills[i]
 		}
 	}
@@ -645,6 +657,11 @@ func (s *store) reopen() (int, error) {
 			}
 		}
 		d.Bills = d.Bills[:len(d.Bills)-1]
+		// 12% GST was a rate on this bill's date, so taking 18% later must not
+		// change it. The notice offers 18% again for the next bill.
+		if last.Terms.Market == rabill.MarketIN && last.Terms.SupplyTaxPct == rabill.OldGSTGovtWorksPct && !last.Terms.GSTRateEnded(last.Date) {
+			d.Terms.SupplyTaxPct = last.Terms.SupplyTaxPct
+		}
 		d.Draft = draft{
 			Date:              last.Date,
 			PeriodFrom:        last.PeriodFrom,

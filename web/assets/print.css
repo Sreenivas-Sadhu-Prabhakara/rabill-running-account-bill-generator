@@ -59,7 +59,8 @@ table.acct td.neg { color: var(--bad); }
 table.acct tr.rule td { border-top: 2px solid var(--line-2); font-weight: 700; }
 table.acct tr.net td { border-top: 2px solid var(--ink); font-weight: 800; }
 table.acct.memo td:first-child { width: 55%; }
-table.acct.rates td:first-child { width: 60%; }
+table.acct.rates td:first-child { width: 40%; }
+table.acct.rates td.num { white-space: normal; }
 
 /* The bill overflows a phone screen; let it scroll in place rather than
    stretching the page, and print it in full. */

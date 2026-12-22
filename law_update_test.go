@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -163,6 +165,51 @@ func TestTheIndianTaxYearRunsFromApril(t *testing.T) {
 	} {
 		if got := data.certifiedInTaxYear(c.on); got != c.want {
 			t.Errorf("%s: %s certified in the tax year, want %s", c.on, got, c.want)
+		}
+	}
+}
+
+func TestReopeningABillFromBeforeTheGSTChangeGivesItsRateBack(t *testing.T) {
+	s, _ := openSaved(t, "india-before-law-update.json")
+	if err := s.answerNotice(noticeGSTRate, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.reopen(); err != nil { // 10 May 2026: 18% is right
+		t.Fatal(err)
+	}
+	if got := s.snapshot().Terms.SupplyTaxPct; got != rabill.DefaultGSTWorksContractPct {
+		t.Errorf("a bill of May 2026 reopened at %s%% GST, want 18%%", got)
+	}
+	if _, err := s.reopen(); err != nil { // 15 September 2025
+		t.Fatal(err)
+	}
+	if got := s.snapshot().Terms.SupplyTaxPct; got != rabill.OldGSTGovtWorksPct {
+		t.Errorf("a bill of September 2025 reopened at %s%% GST, want the 12%% it was certified with", got)
+	}
+}
+
+// A field that is saved but never filled is sent back blank: "Save the terms"
+// used to set the deviation limit to 0% that way.
+func TestEveryTermTheFormSavesIsFilledFirst(t *testing.T) {
+	raw, err := os.ReadFile("web/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := func(name string) string {
+		_, rest, found := strings.Cut(string(raw), "function "+name+"(")
+		if !found {
+			t.Fatalf("app.js has no %s", name)
+		}
+		body, _, _ := strings.Cut(rest, "\n  }\n")
+		return body
+	}
+	fill, fields := body("fillTerms"), regexp.MustCompile(`\$\("c-[a-z-]+"\)`).FindAllString(body("saveTerms"), -1)
+	if len(fields) < 15 {
+		t.Fatalf("found only %d fields in saveTerms", len(fields))
+	}
+	for _, field := range fields {
+		if field != `$("c-terms-problem")` && !strings.Contains(fill, field) {
+			t.Errorf("saveTerms sends %s, but fillTerms never fills it", field)
 		}
 	}
 }

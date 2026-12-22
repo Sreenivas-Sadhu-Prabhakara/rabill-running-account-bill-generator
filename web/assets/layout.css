@@ -13,6 +13,7 @@
 
 /* Two fields side by side need the room for it. */
 @media (max-width: 560px) { .row2 { grid-template-columns: 1fr; } }
+.row2[hidden] { display: none; }
 
 /* A table that will not fit scrolls inside its own card rather than widening
    the page. One narrow enough for the screen still fills the card as before. */

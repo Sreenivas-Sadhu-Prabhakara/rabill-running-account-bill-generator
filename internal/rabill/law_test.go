@@ -218,13 +218,19 @@ func TestAContractOnTheOldRetentionDefaultKeepsItUntilTheUserChanges(t *testing.
 	// Taking the government rule changes no certified figure. The excess stays
 	// held and is named, and the user claims it through the release field.
 	now := DefaultTerms(MarketPH)
-	second := lawBill(t, now, on, 900, &first)
+	underOld := func(in *Input) { in.BeforeHalfRule = &first }
+	second := lawBill(t, now, on, 900, &first, underOld)
 	if second.Cumulative.RetentionWithheld != rupees(80000, 0) || !hasFlag(second, "retention-held-under-old-rule") {
 		t.Errorf("after the change %s is held, want the 80,000 certified", second.Cumulative.RetentionWithheld)
 	}
-	claimed := lawBill(t, now, on, 900, &first, func(in *Input) { in.RetentionReleased = rupees(30000, 0) })
+	claimed := lawBill(t, now, on, 900, &first, underOld, func(in *Input) { in.RetentionReleased = rupees(30000, 0) })
 	if claimed.RetentionHeld != rupees(50000, 0) || hasFlag(claimed, "retention-held-under-old-rule") {
 		t.Errorf("after claiming 30,000 back, %s is held, want 50,000", claimed.RetentionHeld)
+	}
+
+	// Certifying a bill without claiming it does not end the reminder.
+	if third := lawBill(t, now, on, 950, &second, underOld); !hasFlag(third, "retention-held-under-old-rule") {
+		t.Error("30,000 is still held past the half-way point and the next bill no longer says so")
 	}
 
 	// A contract that really says 10% to a ceiling is left alone.
@@ -248,5 +254,70 @@ func TestACertifiedBillIsNotRewrittenButItsOldSectionIsNamed(t *testing.T) {
 	ph := Bill{Terms: DefaultTerms(MarketPH), Regulation: "RA 9184 Revised IRR (retention, advance payment) · BIR RR 2-98"}
 	if notes := ph.CitationNotes(); len(notes) != 1 || !strings.Contains(notes[0], "s.71.2.8") {
 		t.Errorf("an old Philippine footnote gives %q", notes)
+	}
+}
+
+func flagText(b Bill, code string) string {
+	for _, f := range b.Flags {
+		if f.Code == code {
+			return f.Message
+		}
+	}
+	return ""
+}
+
+func TestASmallBillAfterTaxedBillsIsNotToldToSetTheRateToZero(t *testing.T) {
+	terms := DefaultTerms(MarketIN)
+	terms.ClientKind = ClientEntity
+	first := lawBill(t, terms, NewDate(2027, time.March, 1), 100, nil)
+
+	// 20,000 in a new tax year: no tax is due on it, but the 2,000 deducted last
+	// year was paid to the government and must not come back in this bill.
+	small := lawBill(t, terms, NewDate(2027, time.April, 5), 120, &first)
+	if got := flagText(small, "income-tax-below-threshold"); !strings.Contains(got, "Do not set the rate to 0%") || !strings.Contains(got, "400.00") {
+		t.Errorf("the advice on a small bill after a taxed one reads %q", got)
+	}
+
+	terms.IncomeTaxTDSPct = 0
+	zero := lawBill(t, terms, NewDate(2027, time.April, 5), 120, &first)
+	if got := flagText(zero, "income-tax-claimed-back"); !strings.Contains(got, "2000.00") {
+		t.Errorf("a bill that claims back 2,000 of income tax says %q", got)
+	}
+	terms.IncomeTaxTDSPct = TDS194CIndividualHUFPct
+	if got := flagText(lawBill(t, terms, NewDate(2027, time.April, 5), 400, &first), "income-tax-claimed-back"); !strings.Contains(got, "1000.00") {
+		t.Errorf("going from 2%% to 1%% claims back 1,000 inside a larger bill, but the bill says %q", got)
+	}
+}
+
+func TestABillWithTwoGSTRatesSaysWhy(t *testing.T) {
+	at12, at18 := DefaultTerms(MarketIN), DefaultTerms(MarketIN)
+	at12.SupplyTaxPct = OldGSTGovtWorksPct
+	first := lawBill(t, at12, NewDate(2025, time.September, 21), 300, nil)
+	late := lawBill(t, at12, NewDate(2025, time.September, 22), 500, &first)
+	old := func(in *Input) { in.AtOldGST = &first }
+
+	third := lawBill(t, at18, NewDate(2026, time.April, 1), 550, &late, old)
+	if third.ThisBill.SupplyTax != rupees(21000, 0) { // 9,000 on 50,000, and 6% on 200,000
+		t.Errorf("GST in this bill is %s, want 21,000", third.ThisBill.SupplyTax)
+	}
+	if got := flagText(third, "gst-two-rates"); !strings.Contains(got, "300000.00") || !strings.Contains(got, "12000.00") {
+		t.Errorf("21,000 of GST on 50,000 of work is explained as %q", got)
+	}
+
+	// The version published before charged 18% on the 12% work as well. That bill
+	// stands: the next one charges 18% on its own work and gives nothing back.
+	raised := lawBill(t, at18, NewDate(2025, time.November, 21), 400, &first)
+	next := lawBill(t, at18, NewDate(2026, time.November, 21), 500, &raised, old)
+	if next.ThisBill.SupplyTax != rupees(18000, 0) || !strings.Contains(flagText(next, "gst-raised-on-old-work"), "18000.00") {
+		t.Errorf("GST on 1,00,000 of new work is %s, want 18,000 and a note on the old work", next.ThisBill.SupplyTax)
+	}
+}
+
+func TestAnExcessWithNoDeviationLimitIsNotCalledWithinIt(t *testing.T) {
+	terms := DefaultTerms(MarketIN)
+	terms.VariationLimitPct = 0
+	bill := lawBill(t, terms, NewDate(2026, time.December, 1), 1200, nil)
+	if !hasFlag(bill, "no-deviation-limit") || hasFlag(bill, "over-contract-quantity") {
+		t.Error("20% over with a 0% limit has to ask for the limit")
 	}
 }

@@ -85,20 +85,6 @@ These were not part of the December 2026 check:
 - **NIRC s.108** — **12% VAT** on the sale of services; **s.114(C)** — a government payor
   withholds a further **5%** as creditable withholding VAT.
 
-### If you used this tool before 22 December 2026
-
-Certified bills are not changed. A contract saved with one of these figures keeps it, and the tool
-shows a notice with a button that takes the new one:
-
-- **Philippines, retention of 10% up to 10% of the contract price.** This was the tool's own
-  default and was never the rule for government work, under either law.
-- **India, 12% GST** on a bill dated from 22 September 2025. After the change, bills dated before
-  that day keep the 12% they were certified with.
-
-For an Indian contract, answer **Who is the client?** under **Contract terms**. Until you do, tax is
-still deducted and the bill carries a warning. A reprinted bill that names a section which did not
-apply on its date gets a note on screen, not on paper.
-
 Every one of those figures is a **named constant in one place** — a single block in
 `internal/rabill/terms.go` — and every one is editable under **Contract terms** in the
 interface. They are **indicative defaults**: the rates most often written into a small civil
@@ -107,6 +93,28 @@ the work order, then the tax law in force. The interface says so beside each fie
 bill carries it as a footnote, and the bill tells you while the rates are still the ones the
 tool shipped with. Confirm each against the current Act, Rules and notifications, or with your
 own tax adviser, before you rely on it.
+
+### If you used this tool before 22 December 2026
+
+Certified bills are not changed. A contract saved with one of these figures keeps it, and the tool
+shows a notice with a button that takes the new one:
+
+- **Philippines, retention of 10% up to 10% of the contract price.** This was the tool's own
+  default and was never the rule for government work, under either law.
+- **India, 12% GST** on a bill dated from 22 September 2025. After the change, bills dated before
+  that day keep the 12% they were certified with, also if you reopen one.
+
+Two more things to check in an older contract:
+
+- **18% GST charged on work billed at 12%.** If you changed the rate yourself, the next bill then
+  charged 18% on the old work too. That bill stands, later bills carry on from it, and the tool
+  names the extra amount.
+- **Deviation limit.** "Save the terms" used to set it to 0% without showing it, which switched off
+  the excess-quantity warning. Look at the field under **Contract terms** and enter your limit.
+
+For an Indian contract, answer **Who is the client?** under **Contract terms**. Until you do, tax is
+still deducted and the bill carries a warning. A reprinted bill that names a section which did not
+apply on its date gets a note on screen, not on paper.
 
 ## Install and run
 

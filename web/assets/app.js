@@ -892,6 +892,7 @@
     $("c-tds-base").value = t.incomeTaxTdsOn;
     $("c-supply-tds").value = String(t.supplyTaxTdsPct);
     $("c-supply-tds-applies").checked = !!t.supplyTaxTdsApplies;
+    $("c-variation").value = String(t.variationLimitPct);
     syncTermsVisibility();
     renderTermsHints();
   }
@@ -1078,9 +1079,14 @@
       t.clientKind = $("c-client-kind").value;
       t.advertisedOn = $("c-advertised").value;
       fillTerms(t);
-      message($("c-terms-problem"), "These are the indicative defaults again. They are not saved until you save the terms.");
+      message($("c-terms-problem"), "These are the indicative defaults. They are not saved until you save the terms.");
     });
-    $("c-market").addEventListener("change", function () { syncTermsVisibility(); renderTermsHints(); });
+    // The rates on the form belong to one market, so they change with it.
+    $("c-market").addEventListener("change", function () {
+      if ($("c-market").value !== state.terms.market) { $("c-reset-terms").click(); return; }
+      fillTerms(state.terms);
+      message($("c-terms-problem"), "");
+    });
     $("c-retention-rule").addEventListener("change", function () { syncTermsVisibility(); renderTermsHints(); });
     $("c-recovery-method").addEventListener("change", syncTermsVisibility);
     $("c-supply-tds-applies").addEventListener("change", syncTermsVisibility);

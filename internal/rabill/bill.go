@@ -260,6 +260,9 @@ type Input struct {
 	// AtOldGST is the last certified bill dated before GSTWorksChangeOn, or nil.
 	// Work billed at the old 12% keeps it when the rate becomes 18%.
 	AtOldGST *Bill
+	// BeforeHalfRule is the last certified bill that did not stop retention at
+	// half the work, or nil. What it held past that point can be claimed back.
+	BeforeHalfRule *Bill
 	// EarlierThisYear is the value of work already certified in the Indian tax
 	// year (April to March) this bill falls in.
 	EarlierThisYear Money
@@ -345,7 +348,7 @@ func Compute(in Input) (Bill, error) {
 	}
 
 	cum := Ledger{ValueOfWork: valueOfWork}
-	cum.SupplyTax = supplyTax(terms, valueOfWork, in.AtOldGST)
+	cum.SupplyTax = supplyTax(terms, valueOfWork, workAtOldGST(terms, in))
 
 	// Retention: a share of the value of work done, held to a ceiling set as a
 	// share of the contract value. Without a contract value there is nothing to
@@ -641,15 +644,32 @@ func retentionPastHalf(full, share Pct, valueOfWork, contractValue Money, previo
 	return min(max(held, 0), past(valueOfWork).Of(full))
 }
 
+// workAtOldGST is the account as it stood in the last bill certified at the old
+// 12% GST, where this bill has moved on to 18%. It is nil where one rate covers
+// all the work.
+func workAtOldGST(terms Terms, in Input) *Ledger {
+	if in.AtOldGST == nil || in.AtOldGST.Cumulative.ValueOfWork <= 0 || in.Previous == nil || terms.Market != MarketIN ||
+		in.AtOldGST.Terms.SupplyTaxPct != OldGSTGovtWorksPct || terms.SupplyTaxPct != DefaultGSTWorksContractPct ||
+		chargedNewGSTOnAll(in.Previous) {
+		return nil
+	}
+	return &in.AtOldGST.Cumulative
+}
+
+// chargedNewGSTOnAll reports whether the last bill charged 18% on all the work
+// to date, as this tool did until 22 December 2026 when the rate was changed.
+// That bill stands, so the next one must not take the difference back.
+func chargedNewGSTOnAll(previous *Bill) bool {
+	return previous != nil && previous.Cumulative.ValueOfWork > 0 && previous.Cumulative.SupplyTax == previous.Cumulative.ValueOfWork.Of(DefaultGSTWorksContractPct)
+}
+
 // supplyTax works out the tax charged to date. Work billed while some government
 // work was at 12% GST keeps the tax it was billed with; only work after it is
 // charged at 18%.
-func supplyTax(terms Terms, valueOfWork Money, atOldGST *Bill) Money {
-	if atOldGST == nil || terms.Market != MarketIN ||
-		atOldGST.Terms.SupplyTaxPct != OldGSTGovtWorksPct || terms.SupplyTaxPct != DefaultGSTWorksContractPct {
+func supplyTax(terms Terms, valueOfWork Money, old *Ledger) Money {
+	if old == nil {
 		return valueOfWork.Of(terms.SupplyTaxPct)
 	}
-	old := atOldGST.Cumulative
 	if valueOfWork <= old.ValueOfWork {
 		return valueOfWork.Of(OldGSTGovtWorksPct)
 	}
@@ -712,6 +732,12 @@ func billFlags(bill Bill, boq BOQ, contractValue Money) []Flag {
 				Level: LevelWarn, Code: "excess-quantity", Item: line.Code,
 				Message: fmt.Sprintf("Item %s has been measured %s %s beyond its contract quantity, %s%% over, which is past the %s%% deviation limit. It needs a written deviation or variation order.",
 					line.Code, line.ExcessQty, line.Unit, line.ExcessPct, bill.Terms.VariationLimitPct),
+			})
+		case line.ExcessQty > 0 && bill.Terms.VariationLimitPct == 0:
+			flags = append(flags, Flag{
+				Level: LevelCheck, Code: "no-deviation-limit", Item: line.Code,
+				Message: fmt.Sprintf("Item %s stands %s %s over its contract quantity, %s%% over. The deviation limit in the contract terms is 0%%, so the tool cannot tell whether that needs a written variation order. Enter the limit in the contract.",
+					line.Code, line.ExcessQty, line.Unit, line.ExcessPct),
 			})
 		case line.ExcessQty > 0:
 			flags = append(flags, Flag{
@@ -854,27 +880,40 @@ func retentionFlags(bill Bill, in Input) []Flag {
 			Message: "Only the rules of RA 12009 let the agency lower the retention rate. This project was advertised before 25 February 2025, so RA 9184 applies and the full rate stays.",
 		})
 	}
-	if in.Previous != nil && in.Previous.Terms.RetentionRule != RetentionUntilHalf {
-		held := in.Previous.RetentionHeldPastHalf(bill.ContractValue)
-		if held > 0 && in.RetentionReleased < in.Previous.Cumulative.RetentionReleased+held {
+	if old := in.BeforeHalfRule; old != nil {
+		held := old.RetentionHeldPastHalf(bill.ContractValue)
+		if held > 0 && in.RetentionReleased < old.Cumulative.RetentionReleased+held {
 			flags = append(flags, Flag{
 				Level: LevelWarn, Code: "retention-held-under-old-rule",
 				Message: fmt.Sprintf("Earlier bills held %s of retention on work past the half-way point. It is still held in this bill. If the work was satisfactory and on schedule, claim it back by entering %s in Retention released to date.",
-					held, in.Previous.Cumulative.RetentionReleased+held),
+					held, old.Cumulative.RetentionReleased+held),
 			})
 		}
 	}
 	return flags
 }
 
-// taxFlags says where the Indian tax on this bill depends on something the tool
-// has not been told, or uses a rate that has ended.
+// taxFlags says where the tax on this bill depends on something the tool has not
+// been told, uses a rate that has ended, or changes what earlier bills charged.
 func taxFlags(bill Bill, in Input) []Flag {
 	terms := bill.Terms
-	if terms.Market != MarketIN {
-		return nil
-	}
 	var flags []Flag
+
+	var deducted Money // income tax in the bills before this one
+	if in.Previous != nil {
+		deducted = in.Previous.Cumulative.IncomeTaxTDS
+		was, now := in.Previous.Terms.IncomeTaxTDSPct, terms.IncomeTaxTDSPct
+		if deducted > 0 && now < was && (now == 0 || bill.NoIncomeTaxWhy == "") {
+			flags = append(flags, Flag{
+				Level: LevelWarn, Code: "income-tax-claimed-back",
+				Message: fmt.Sprintf("The income-tax rate went down from %s%% to %s%%, so this bill claims back %s that earlier bills deducted. That is right only if the client never paid that tax to the government. If it was paid, you get it back through your own income-tax return, not from the client.",
+					was, now, deducted-Money(int64(deducted)*int64(now)/int64(was))),
+			})
+		}
+	}
+	if terms.Market != MarketIN {
+		return flags
+	}
 
 	switch {
 	case terms.IncomeTaxTDSPct == 0:
@@ -890,11 +929,11 @@ func taxFlags(bill Bill, in Input) []Flag {
 					year, Pct(TDSSmallPayerPct), IncomeTaxRuleOn(bill.Date).SmallPayer, year.Of(TDSSmallPayerPct)),
 			})
 		}
-		if in.Previous != nil && in.Previous.Cumulative.IncomeTaxTDS > 0 {
+		if deducted > 0 {
 			flags = append(flags, Flag{
 				Level: LevelWarn, Code: "income-tax-deducted-earlier",
 				Message: fmt.Sprintf("Earlier bills deducted %s of income tax and still show it. Ask the client for the TDS certificate (Form 131; Form 16A for tax deducted up to 31 March 2026). If the client never paid the tax to the government, that money is owed to you: set the income-tax rate to 0%% in the contract terms and this bill claims it back.",
-					in.Previous.Cumulative.IncomeTaxTDS),
+					deducted),
 			})
 		}
 	default:
@@ -907,11 +946,31 @@ func taxFlags(bill Bill, in Input) []Flag {
 		now := bill.ThisBill.ValueOfWork
 		year := in.EarlierThisYear + now
 		if now > 0 && now <= TDS194CSinglePaymentINR*100 && year <= TDS194CAnnualINR*100 {
+			advice := "the income-tax rate for this bill should be 0%"
+			if deducted > 0 {
+				advice = fmt.Sprintf("the client should not deduct the %s of income tax shown on this bill. Do not set the rate to 0%% for that: it would also claim back the %s deducted in earlier bills",
+					bill.ThisBill.IncomeTaxTDS, deducted)
+			}
 			flags = append(flags, Flag{
 				Level: LevelCheck, Code: "income-tax-below-threshold",
-				Message: fmt.Sprintf("This contract's bills come to %s in this tax year (April to March). A client deducts income tax only when one payment is above ₹30,000 or the year's total to the contractor is above ₹1,00,000. Unless other work for this client passes that, the income-tax rate for this bill should be 0%%.", year),
+				Message: fmt.Sprintf("This contract's bills come to %s in this tax year (April to March). A client deducts income tax only when one payment is above ₹30,000 or the year's total to the contractor is above ₹1,00,000. Unless other work for this client passes that, %s.", year, advice),
 			})
 		}
+	}
+
+	if old := workAtOldGST(terms, in); old != nil {
+		message := fmt.Sprintf("%s of this work was billed at 12%% GST before 22 September 2025 and keeps that rate. Work after it is charged 18%%.", min(old.ValueOfWork, bill.Cumulative.ValueOfWork))
+		if late := supplyTax(terms, in.Previous.Cumulative.ValueOfWork, old) - in.Previous.Cumulative.SupplyTax; late > 0 {
+			message += fmt.Sprintf(" This bill also adds %s of GST left out of bills dated from that day.", late)
+		}
+		flags = append(flags, Flag{Level: LevelCheck, Code: "gst-two-rates", Message: message})
+	} else if in.AtOldGST != nil && in.AtOldGST.Terms.SupplyTaxPct == OldGSTGovtWorksPct && in.AtOldGST.Cumulative.ValueOfWork > 0 && chargedNewGSTOnAll(in.Previous) {
+		before := in.AtOldGST.Cumulative
+		flags = append(flags, Flag{
+			Level: LevelCheck, Code: "gst-raised-on-old-work",
+			Message: fmt.Sprintf("RA bill %d charged 18%% GST on all the work to date, also on the %s billed at 12%% before 22 September 2025. This bill carries on from there. If 12%% was the right rate for that work, the extra %s was not due. Ask your accountant whether to give it back with a credit note.",
+				in.Previous.No, before.ValueOfWork, before.ValueOfWork.Of(DefaultGSTWorksContractPct)-before.SupplyTax),
+		})
 	}
 
 	if terms.SupplyTaxPct > 0 && terms.SupplyTaxPct != DefaultGSTWorksContractPct && (bill.Date.IsZero() || !bill.Date.Before(GSTWorksChangeOn)) {
