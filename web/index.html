@@ -110,7 +110,7 @@
 
           <section class="card">
             <h2>Memorandum of payments</h2>
-            <div class="table-scroll">
+            <div tabindex="0" class="table-scroll">
               <table class="breakdown money4">
                 <thead>
                   <tr>
@@ -130,7 +130,7 @@
         <section class="card">
           <h2>Account of work done</h2>
           <p class="assumptions" id="b-items-empty">Nothing has been measured yet. Add the bill of quantities, then record measurements against it.</p>
-          <div class="table-scroll">
+          <div tabindex="0" class="table-scroll">
             <table class="breakdown wide" id="b-items-table" hidden>
               <thead>
                 <tr>
@@ -229,7 +229,7 @@
           <section class="card">
             <h2>Measured so far</h2>
             <p class="assumptions" id="m-totals-empty">Nothing measured yet.</p>
-            <div class="table-scroll">
+            <div tabindex="0" class="table-scroll">
               <table class="breakdown" id="m-totals-table" hidden>
                 <thead>
                   <tr>
@@ -248,7 +248,7 @@
         <section class="card">
           <h2 id="m-open-heading">In the bill being drawn up</h2>
           <p class="assumptions" id="m-open-empty">No measurement has been recorded into this bill yet.</p>
-          <div class="table-scroll">
+          <div tabindex="0" class="table-scroll">
             <table class="breakdown" id="m-open-table" hidden>
               <thead>
                 <tr>
@@ -268,7 +268,7 @@
         <section class="card">
           <h2>Already certified</h2>
           <p class="assumptions">A certified measurement is never erased. A correction goes in as a fresh entry, marked as a deduction where it takes quantity back &mdash; which is what a measurement book does on paper.</p>
-          <div class="table-scroll">
+          <div tabindex="0" class="table-scroll">
             <table class="breakdown" id="m-done-table" hidden>
               <thead>
                 <tr>
@@ -367,7 +367,7 @@
         <section class="card">
           <h2>The bill of quantities</h2>
           <p class="assumptions" id="i-empty">No items yet.</p>
-          <div class="table-scroll">
+          <div tabindex="0" class="table-scroll">
             <table class="breakdown wide" id="i-table" hidden>
               <thead>
                 <tr>
@@ -398,7 +398,7 @@
             <div class="v" id="r-verdict">&mdash;</div>
             <div class="sub" id="r-sub">&mdash;</div>
           </div>
-          <div class="table-scroll">
+          <div tabindex="0" class="table-scroll">
             <table class="breakdown" id="r-table" hidden>
               <thead>
                 <tr>
@@ -416,7 +416,7 @@
         <section class="card">
           <h2>Bills certified</h2>
           <p class="assumptions" id="a-empty">No bill has been certified yet.</p>
-          <div class="table-scroll">
+          <div tabindex="0" class="table-scroll">
             <table class="breakdown wide" id="a-table" hidden>
               <thead>
                 <tr>
@@ -441,7 +441,7 @@
         <section class="card">
           <h2>Item by item, across the whole account</h2>
           <p class="assumptions" id="r-items-empty">Nothing certified yet.</p>
-          <div class="table-scroll">
+          <div tabindex="0" class="table-scroll">
             <table class="breakdown wide" id="r-items-table" hidden>
               <thead>
                 <tr>
@@ -637,7 +637,7 @@
         <section class="card">
           <h2>Where this contract is kept</h2>
           <p class="assumptions">One file on this machine, written whole every time something changes. Nothing is sent anywhere, and this tool makes no outbound network calls of any kind. It prepares a bill for you to submit yourself.</p>
-          <pre id="c-file">&mdash;</pre>
+          <pre tabindex="0" id="c-file">&mdash;</pre>
         </section>
       </div>
     </div>
@@ -651,5 +651,6 @@
   </footer>
 
   <script src="assets/app.js"></script>
+<script src="assets/ui.js"></script>
 </body>
 </html>
