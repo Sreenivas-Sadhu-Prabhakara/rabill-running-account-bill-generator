@@ -877,7 +877,8 @@ func retentionFlags(bill Bill, in Input) []Flag {
 		!terms.AdvertisedOn.IsZero() && terms.AdvertisedOn.Before(RA12009On) {
 		flags = append(flags, Flag{
 			Level: LevelWarn, Code: "retention-lower-rate",
-			Message: "Only the rules of RA 12009 let the agency lower the retention rate. This project was advertised before 25 February 2025, so RA 9184 applies and the full rate stays.",
+			Message: fmt.Sprintf("This bill holds %s%% on work past the half-way point. Only the rules of RA 12009 let the agency lower the retention rate, and this project was advertised before 25 February 2025, so RA 9184 applies and the rate is %s%% unless the contract says otherwise.",
+				bill.RetentionPastHalfPct, terms.RetentionPct),
 		})
 	}
 	if old := in.BeforeHalfRule; old != nil {
@@ -923,10 +924,11 @@ func taxFlags(bill Bill, in Input) []Flag {
 			Message: "No income tax is deducted on this bill: " + bill.NoIncomeTaxWhy + ".",
 		})
 		if year := in.EarlierThisYear + bill.ThisBill.ValueOfWork; year > TDSSmallPayerYearINR*100 {
+			rule := IncomeTaxRuleOn(bill.Date)
 			flags = append(flags, Flag{
 				Level: LevelWarn, Code: "income-tax-above-50-lakh",
 				Message: fmt.Sprintf("This contract's bills come to %s in this tax year. Above ₹50 lakh in a year even this client has to deduct %s%% (%s), which comes to %s for the year. The tool does not deduct it. Agree the amount with the client and enter it in Other recoveries to date.",
-					year, Pct(TDSSmallPayerPct), IncomeTaxRuleOn(bill.Date).SmallPayer, year.Of(TDSSmallPayerPct)),
+					year, rule.SmallPayerPct, rule.SmallPayer, year.Of(rule.SmallPayerPct)),
 			})
 		}
 		if deducted > 0 {

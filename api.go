@@ -89,6 +89,7 @@ type statutoryFigures struct {
 	TDSPayerProfessionINR   int64      `json:"tdsPayerProfessionInr"`
 	TDSSmallPayerPct        rabill.Pct `json:"tdsSmallPayerPct"`
 	TDSSmallPayerYearINR    int64      `json:"tdsSmallPayerYearInr"`
+	TDSSmallPayerOldPct     rabill.Pct `json:"tdsSmallPayerOldPct"`
 	RetentionLoweredPctPH   rabill.Pct `json:"retentionLoweredPctPh"`
 
 	// IncomeTaxRules are the Indian rules before and from 1 April 2026.
@@ -174,6 +175,7 @@ func (a *api) state() statePayload {
 			TDSPayerProfessionINR:   rabill.TDSPayerProfessionINR,
 			TDSSmallPayerPct:        rabill.TDSSmallPayerPct,
 			TDSSmallPayerYearINR:    rabill.TDSSmallPayerYearINR,
+			TDSSmallPayerOldPct:     rabill.TDSSmallPayerOldPct,
 			RetentionLoweredPctPH:   rabill.RetentionLoweredPctPH,
 			IncomeTaxRules: []rabill.IncomeTaxRule{
 				rabill.IncomeTaxRuleOn(rabill.IncomeTaxAct2025On.AddDays(-1)),

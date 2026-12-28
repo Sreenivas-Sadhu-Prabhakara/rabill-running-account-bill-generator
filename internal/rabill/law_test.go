@@ -321,3 +321,28 @@ func TestAnExcessWithNoDeviationLimitIsNotCalledWithinIt(t *testing.T) {
 		t.Error("20% over with a 0% limit has to ask for the limit")
 	}
 }
+
+func TestTheFiftyLakhRateWasFivePercentBeforeOctober2024(t *testing.T) {
+	terms := DefaultTerms(MarketIN)
+	terms.ClientKind = ClientPersonalWork
+	year := func(in *Input) { in.EarlierThisYear = rupees(5000000, 0) }
+	for on, want := range map[Date]string{
+		NewDate(2024, time.September, 30): "deduct 5% (s.194M), which comes to 255000.00",
+		NewDate(2024, time.October, 1):    "deduct 2% (s.194M), which comes to 102000.00",
+		NewDate(2026, time.April, 1):      "deduct 2% (s.393(1) Table Sl. No. 6(ii)), which comes to 102000.00",
+	} {
+		if got := flagText(lawBill(t, terms, on, 100, nil, year), "income-tax-above-50-lakh"); !strings.Contains(got, want) {
+			t.Errorf("on %s the 50-lakh warning reads %q, want %q", on, got, want)
+		}
+	}
+}
+
+func TestALowerRateUnderRA9184SaysWhatTheBillHolds(t *testing.T) {
+	terms := DefaultTerms(MarketPH)
+	terms.AdvertisedOn = NewDate(2025, time.February, 24)
+	half := lawBill(t, terms, NewDate(2026, time.March, 1), 500, nil)
+	got := flagText(lawBill(t, terms, NewDate(2026, time.May, 1), 700, &half, pastHalf(RetentionLoweredPctPH)), "retention-lower-rate")
+	if !strings.Contains(got, "This bill holds 5%") || !strings.Contains(got, "the rate is 10%") {
+		t.Errorf("a bill holding 5%% under RA 9184 is explained as %q", got)
+	}
+}

@@ -102,6 +102,9 @@ const (
 	// s.393(1) Table Sl. No. 6(ii), s.194M of the 1961 Act before April 2026.
 	TDSSmallPayerPct     = 200     // 2.00%
 	TDSSmallPayerYearINR = 5000000 // Rs 50 lakh to one contractor
+	// s.194M was 5% until Act No. 15 of 2024 made it 2% from 1 October 2024
+	// (SmallPayerRateCutOn): https://www.incometaxindia.gov.in/w/section-194m-6
+	TDSSmallPayerOldPct = 500 // 5.00%
 
 	// Philippines: expanded withholding tax on income payments to contractors
 	// is 2% under Revenue Regulations 2-98 as amended, withheld by the payor.
@@ -153,6 +156,8 @@ var (
 	// IncomeTaxAct2025On: the Income-tax Act, 2025 applies where the earlier of
 	// credit and payment falls on or after this day.
 	IncomeTaxAct2025On = NewDate(2026, time.April, 1)
+	// SmallPayerRateCutOn: s.194M at 2% instead of 5%.
+	SmallPayerRateCutOn = NewDate(2024, time.October, 1)
 	// GSTWorksChangeOn: 18% on every works contract.
 	GSTWorksChangeOn = NewDate(2025, time.September, 22)
 	// RA12009On: projects advertised from this day follow RA 12009 and its IRR.
@@ -169,6 +174,7 @@ type IncomeTaxRule struct {
 	IndividualCode string `json:"individualCode"`
 	OtherCode      string `json:"otherCode"`
 	SmallPayer     string `json:"smallPayer"`
+	SmallPayerPct  Pct    `json:"smallPayerPct"`
 	Return         string `json:"return"`
 	Certificate    string `json:"certificate"`
 }
@@ -177,14 +183,18 @@ type IncomeTaxRule struct {
 // rule in force now.
 func IncomeTaxRuleOn(d Date) IncomeTaxRule {
 	if !d.IsZero() && d.Before(IncomeTaxAct2025On) {
-		return IncomeTaxRule{
-			Act: "Income-tax Act, 1961", Section: "s.194C", NoPANSection: "s.206AA", SmallPayer: "s.194M",
+		rule := IncomeTaxRule{
+			Act: "Income-tax Act, 1961", Section: "s.194C", NoPANSection: "s.206AA", SmallPayer: "s.194M", SmallPayerPct: TDSSmallPayerPct,
 			Return: "Form 26Q", Certificate: "Form 16A",
 		}
+		if d.Before(SmallPayerRateCutOn) {
+			rule.SmallPayerPct = TDSSmallPayerOldPct
+		}
+		return rule
 	}
 	return IncomeTaxRule{
 		Act: "Income-tax Act, 2025", Section: "s.393(1) Table Sl. No. 6(i)", NoPANSection: "s.397(2)",
-		IndividualCode: "1023", OtherCode: "1024", SmallPayer: "s.393(1) Table Sl. No. 6(ii)",
+		IndividualCode: "1023", OtherCode: "1024", SmallPayer: "s.393(1) Table Sl. No. 6(ii)", SmallPayerPct: TDSSmallPayerPct,
 		Return: "Form 140", Certificate: "Form 131",
 	}
 }

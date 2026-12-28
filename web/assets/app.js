@@ -869,7 +869,7 @@
       ? ", close to a CPWD-style deviation clause."
       : ". On government work additive variation orders may total 10% of the original contract price, or up to 20% in exceptional urgent cases the head of the agency allows (" + state.procurement.variation + ")."));
     setText($("c-client-hint"), "This decides whether the client deducts income tax. An individual or HUF deducts only if last year's turnover was above " +
-      "₹" + Number(s.tdsPayerBusinessInr).toLocaleString("en-IN") + " in business or ₹" + Number(s.tdsPayerProfessionInr).toLocaleString("en-IN") + " in a profession, and not on personal work. Any other individual or HUF deducts " + pct(s.tdsSmallPayerPct) + " only after paying you more than ₹" + Number(s.tdsSmallPayerYearInr).toLocaleString("en-IN") + " in a tax year (" + tds.smallPayer + ").");
+      "₹" + Number(s.tdsPayerBusinessInr).toLocaleString("en-IN") + " in business or ₹" + Number(s.tdsPayerProfessionInr).toLocaleString("en-IN") + " in a profession, and not on personal work. Any other individual or HUF deducts " + pct(tds.smallPayerPct) + " only after paying you more than ₹" + Number(s.tdsSmallPayerYearInr).toLocaleString("en-IN") + " in a tax year (" + tds.smallPayer + ").");
   }
 
   function fillTerms(t) {
@@ -943,7 +943,7 @@
       ["Contractor TDS applies above, in a tax year", "₹" + Number(s.tds194cAnnualInr).toLocaleString("en-IN")],
       ["An individual or HUF client deducts only if last year's turnover was above, business", "₹" + Number(s.tdsPayerBusinessInr).toLocaleString("en-IN")],
       ["The same, profession", "₹" + Number(s.tdsPayerProfessionInr).toLocaleString("en-IN")],
-      ["Any other individual or HUF deducts " + pct(s.tdsSmallPayerPct) + " (" + now.smallPayer + "; " + old.smallPayer + " before April 2026) above, in a tax year", "₹" + Number(s.tdsSmallPayerYearInr).toLocaleString("en-IN")],
+      ["Any other individual or HUF deducts " + pct(s.tdsSmallPayerPct) + " (" + now.smallPayer + "; " + old.smallPayer + " before April 2026, " + pct(s.tdsSmallPayerOldPct) + " up to 30 September 2024) above, in a tax year", "₹" + Number(s.tdsSmallPayerYearInr).toLocaleString("en-IN")],
       ["CGST Act s.51, GST deducted at source", pct(s.gstTdsPct)],
       ["CGST Act s.51, contract-value threshold", "₹" + Number(s.gstTdsThresholdInr).toLocaleString("en-IN")],
       ["BIR RR 2-98 as amended, expanded withholding tax on contractors", pct(s.ewtContractorPctPh)],

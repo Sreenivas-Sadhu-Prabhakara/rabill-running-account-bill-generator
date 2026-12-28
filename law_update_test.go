@@ -141,8 +141,9 @@ func TestReopeningKeepsTheRetentionAnswer(t *testing.T) {
 	if bill.ThisBill.RetentionWithheld != rupees(10000, 0) {
 		t.Errorf("late work of 100,000 holds %s, want 10,000", bill.ThisBill.RetentionWithheld)
 	}
-	if got := s.snapshot().Draft.RetentionPastHalfPct; got != 0 {
-		t.Errorf("the next bill starts at %s%%; each bill has to be asked afresh", got)
+	// Work marked late stays marked late on the next bill, not quietly back on schedule.
+	if got := s.snapshot().Draft.RetentionPastHalfPct; got != rabill.DefaultRetentionPctPH {
+		t.Errorf("after a late bill the next one starts at %s%%, want the 10%% it was certified with", got)
 	}
 	if _, err := s.reopen(); err != nil {
 		t.Fatal(err)

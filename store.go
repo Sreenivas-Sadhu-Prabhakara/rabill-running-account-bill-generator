@@ -632,6 +632,8 @@ func (s *store) certify() (rabill.Bill, error) {
 			PeriodFrom:        bill.PeriodTo,
 			OtherRecoveries:   bill.Cumulative.OtherRecoveries,
 			RetentionReleased: bill.Cumulative.RetentionReleased,
+			// Work marked late stays late until the user says otherwise.
+			RetentionPastHalfPct: bill.RetentionPastHalfPct,
 		}
 		certified = bill
 		return nil
